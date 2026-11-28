@@ -8,6 +8,9 @@ declare module 'next-auth' {
       email?: string | null
       image?: string | null
       role: string
+      username: string
+      assignedVehicle?: string
+      assignedVehicleReg?: string
     }
   }
 
@@ -16,11 +19,17 @@ declare module 'next-auth' {
     username: string
     role: string
     name?: string
+    assignedVehicle?: string
+    assignedVehicleReg?: string
   }
 }
 
 declare module 'next-auth/jwt' {
   interface JWT {
     role: string
+    username: string
+    name?: string
+    assignedVehicle?: string
+    assignedVehicleReg?: string
   }
 }
