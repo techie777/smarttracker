@@ -88,11 +88,11 @@ export default function DashboardPage() {
   const totalPendingFines = pendingChallans.reduce((sum, c) => sum + (c.amount || 0), 0)
 
   // Overall today's metrics
-  const todayKm = (dzireLog?.totalKm || 0) + (auraLog?.totalKm || 0) || 377
-  const todayGross = (dzireLog?.earnings?.total || 0) + (auraLog?.earnings?.total || 0) || 6080
-  const todayExpenses = (dzireLog?.expenses?.total || 0) + (auraLog?.expenses?.total || 0) || 1820
-  const todayNet = (dzireLog?.netProfit || 0) + (auraLog?.netProfit || 0) || 4260
-  const avgProfitPerKm = todayKm > 0 ? (todayNet / todayKm).toFixed(2) : '11.30'
+  const todayKm = (dzireLog?.totalKm || 0) + (auraLog?.totalKm || 0)
+  const todayGross = (dzireLog?.earnings?.total || 0) + (auraLog?.earnings?.total || 0)
+  const todayExpenses = (dzireLog?.expenses?.total || 0) + (auraLog?.expenses?.total || 0)
+  const todayNet = (dzireLog?.netProfit || 0) + (auraLog?.netProfit || 0)
+  const avgProfitPerKm = todayKm > 0 ? (todayNet / todayKm).toFixed(2) : '0.00'
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
@@ -214,7 +214,7 @@ export default function DashboardPage() {
 
               <div className="flex items-center justify-between pt-1">
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-bold">
-                  <span>377 KM</span> · <span className="text-rose-600 font-semibold">{pendingChallans.length} चालान</span>
+                  <span>{todayKm} KM रन</span> · <span className={pendingChallans.length > 0 ? "text-rose-600 font-semibold" : "text-emerald-600 font-semibold"}>{pendingChallans.length} चालान</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Link href="/dashboard/daily-logs">
@@ -253,11 +253,11 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
                 <div>
                   <span className="text-[10px] font-semibold text-slate-500 block">दैनिक दूध पैदावार</span>
-                  <span className="font-black font-mono text-emerald-600 text-sm">14L / ₹840</span>
+                  <span className="font-black font-mono text-emerald-600 text-sm">0L / ₹0</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-semibold text-slate-500 block">शुद्ध दैनिक मुनाफा</span>
-                  <span className="font-black font-mono text-slate-900 dark:text-white text-sm">+₹500 (₹250/share)</span>
+                  <span className="font-black font-mono text-slate-900 dark:text-white text-sm">₹0 (50/50 शेयर)</span>
                 </div>
               </div>
 
@@ -414,8 +414,8 @@ export default function DashboardPage() {
                   <span className="font-black text-purple-600 text-sm">2 गाड़ियां (Dzire/Aura)</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-semibold text-slate-500 block">क्रेडिट कार्ड्स</span>
-                  <span className="font-black text-slate-900 dark:text-white text-sm">HDFC, ICICI, SBI</span>
+                  <span className="text-[10px] font-semibold text-slate-500 block">क्रेडिट कार्ड</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm">Jupiter CSB Bank</span>
                 </div>
               </div>
 
@@ -528,20 +528,20 @@ export default function DashboardPage() {
               <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-center text-xs">
                 <div>
                   <span className="text-[10px] text-slate-500 block">रन</span>
-                  <span className="font-bold font-mono">{dzireLog?.totalKm || 188} KM</span>
+                  <span className="font-bold font-mono">{dzireLog?.totalKm || 0} KM</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 block">ग्रॉस</span>
-                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(dzireLog?.earnings?.total || 3080)}</span>
+                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(dzireLog?.earnings?.total || 0)}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 block">शुद्ध</span>
-                  <span className="font-bold font-mono text-sky-600">{formatCurrency(dzireLog?.netProfit || 2180)}</span>
+                  <span className="font-bold font-mono text-sky-600">{formatCurrency(dzireLog?.netProfit || 0)}</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-xs pt-1">
-                <span className="text-slate-500 font-semibold">दैनिक किराया देय: ₹700</span>
+                <span className="text-slate-500 font-semibold">दैनिक EMI: ₹465 / दिन</span>
                 <Link href="/dashboard/daily-logs">
                   <Button size="sm" variant="outline" className="h-7 text-xs font-bold border-slate-200 dark:border-slate-700 cursor-pointer">
                     शिफ्ट लॉग देखें
@@ -568,20 +568,20 @@ export default function DashboardPage() {
               <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-center text-xs">
                 <div>
                   <span className="text-[10px] text-slate-500 block">रन</span>
-                  <span className="font-bold font-mono">{auraLog?.totalKm || 189} KM</span>
+                  <span className="font-bold font-mono">{auraLog?.totalKm || 0} KM</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 block">ग्रॉस</span>
-                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(auraLog?.earnings?.total || 3000)}</span>
+                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(auraLog?.earnings?.total || 0)}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-500 block">शुद्ध</span>
-                  <span className="font-bold font-mono text-sky-600">{formatCurrency(auraLog?.netProfit || 2080)}</span>
+                  <span className="font-bold font-mono text-sky-600">{formatCurrency(auraLog?.netProfit || 0)}</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-xs pt-1">
-                <span className="text-slate-500 font-semibold">दैनिक किराया देय: ₹700</span>
+                <span className="text-slate-500 font-semibold">दैनिक EMI: ₹465 / दिन</span>
                 <Link href="/dashboard/daily-logs">
                   <Button size="sm" variant="outline" className="h-7 text-xs font-bold border-slate-200 dark:border-slate-700 cursor-pointer">
                     शिफ्ट लॉग देखें

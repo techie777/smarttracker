@@ -321,7 +321,7 @@ export function Sidebar() {
   const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen } = useSidebar()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
-  const [fontScale, setFontScale] = useState<number>(105)
+  const [fontScale, setFontScale] = useState<number>(110)
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -334,7 +334,7 @@ export function Sidebar() {
           document.documentElement.style.setProperty('--app-font-size', `${px}px`)
         }
       } else {
-        document.documentElement.style.setProperty('--app-font-size', '16.5px')
+        document.documentElement.style.setProperty('--app-font-size', '17.6px')
       }
     }
   }, [])
@@ -574,30 +574,25 @@ export function Sidebar() {
 
         </div>
 
-        {/* 3. Footer: यूजर प्रोफाइल, सपोर्ट व लॉगआउट */}
-        <div className="p-3 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-2 shrink-0">
+        {/* 3. Footer: यूजर प्रोफाइल, फॉन्ट व लॉगआउट (Ultra-Compact Layout) */}
+        <div className="p-2 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-1.5 shrink-0">
           
-          {/* User Profile Micro-Card in Footer */}
-          <div className="bg-white dark:bg-slate-850 p-2 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-2.5 min-w-0">
+          {/* Mini Profile Row */}
+          <div className="bg-white dark:bg-slate-850 px-2 py-1 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+            <div className="flex items-center gap-2 min-w-0">
               <div className={cn(
-                "h-8 w-8 rounded-md flex items-center justify-center font-black text-xs text-white shadow-xs shrink-0",
+                "h-6 w-6 rounded flex items-center justify-center font-black text-[10px] text-white shadow-xs shrink-0",
                 isMilkVendor ? "bg-emerald-600" : isCabVendor ? "bg-sky-600" : "bg-primary"
               )}>
                 {initials}
               </div>
-              <div className="min-w-0">
-                <span className="text-xs font-black text-slate-900 dark:text-white truncate block">
-                  {userName}
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
-                  {isMilkVendor ? 'ID: MLK-2026-SP' : isCabVendor ? 'वाहन: Swift Dzire' : 'सुपर एडमिन'}
-                </span>
-              </div>
+              <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                {userName}
+              </span>
             </div>
 
             <Badge className={cn(
-              "text-[9px] font-extrabold border-0 px-2 py-0.5 rounded shrink-0",
+              "text-[9px] font-bold border-0 px-1.5 py-0 rounded shrink-0",
               isAdmin ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300" :
               isCabVendor ? "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300" :
               isMilkVendor ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" :
@@ -607,55 +602,56 @@ export function Sidebar() {
             </Badge>
           </div>
 
-          {/* Font Size Adjuster (+ / - Buttons) */}
-          <div className="bg-white dark:bg-slate-850 px-2.5 py-1.5 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-              <Type className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="text-[11px] font-bold">फॉन्ट साइज (Font)</span>
+          {/* Compact Inline Row: Font Size Adjuster (- / +) + Support + Logout */}
+          <div className="flex items-center gap-1.5">
+            {/* Font Adjuster Pill */}
+            <div className="flex-1 bg-white dark:bg-slate-850 px-2 h-7 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-500">फ़ॉन्ट</span>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => adjustFontScale(-5)}
+                  disabled={fontScale <= 90}
+                  className="h-5 w-5 flex items-center justify-center rounded bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 font-black text-[10px] text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer"
+                  title="फॉन्ट छोटा करें (-)"
+                  aria-label="Decrease Font Size"
+                >
+                  <Minus className="w-2.5 h-2.5" />
+                </button>
+                <span className="px-1 text-[10px] font-mono font-bold text-slate-800 dark:text-slate-100 min-w-[32px] text-center">
+                  {fontScale}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => adjustFontScale(5)}
+                  disabled={fontScale >= 135}
+                  className="h-5 w-5 flex items-center justify-center rounded bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 font-black text-[10px] text-slate-700 dark:text-slate-200 disabled:opacity-30 cursor-pointer"
+                  title="फॉन्ट बड़ा करें (+)"
+                  aria-label="Increase Font Size"
+                >
+                  <Plus className="w-2.5 h-2.5" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded border border-slate-200/80 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => adjustFontScale(-5)}
-                disabled={fontScale <= 90}
-                className="h-6 w-6 flex items-center justify-center rounded bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-black text-xs text-slate-800 dark:text-slate-100 disabled:opacity-30 cursor-pointer shadow-xs active:scale-95 transition-all"
-                title="फॉन्ट छोटा करें (-)"
-                aria-label="Decrease Font Size"
-              >
-                <Minus className="w-3 h-3" />
-              </button>
-              <span className="px-1.5 text-[11px] font-mono font-black text-slate-800 dark:text-slate-100 min-w-[38px] text-center">
-                {fontScale}%
-              </span>
-              <button
-                type="button"
-                onClick={() => adjustFontScale(5)}
-                disabled={fontScale >= 135}
-                className="h-6 w-6 flex items-center justify-center rounded bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-black text-xs text-slate-800 dark:text-slate-100 disabled:opacity-30 cursor-pointer shadow-xs active:scale-95 transition-all"
-                title="फॉन्ट बड़ा करें (+)"
-                aria-label="Increase Font Size"
-              >
-                <Plus className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2 pt-0.5">
+            {/* Support Link Icon */}
             <Link
               href="/dashboard/support"
               onClick={() => setSidebarOpen(false)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-primary text-xs font-bold transition-all border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-850"
+              className="h-7 w-7 rounded-md flex items-center justify-center text-slate-500 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-850 shrink-0"
+              title="हेल्प व सपोर्ट"
             >
-              <LifeBuoy className="w-3.5 h-3.5 text-slate-400" />
-              <span>सपोर्ट</span>
+              <LifeBuoy className="w-3.5 h-3.5" />
             </Link>
-            
+
+            {/* Logout Button */}
             <button
               type="button"
               onClick={() => setShowLogoutConfirm(true)}
-              className="flex-1 bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold py-2 px-2 rounded-md flex items-center justify-center gap-1.5 transition-all border border-rose-200/80 dark:border-rose-900/50 text-xs cursor-pointer active:scale-98"
+              className="h-7 px-2 rounded-md bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold text-[11px] flex items-center gap-1 border border-rose-200 dark:border-rose-900/60 cursor-pointer active:scale-95 transition-all shrink-0"
+              title="लॉगआउट करें"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3 h-3" />
               <span>लॉगआउट</span>
             </button>
           </div>

@@ -108,8 +108,26 @@ export const deleteMockRecord = (key: string, id: string) => {
 }
 
 export const mergeWithMock = (key: string, serverData: any, isDemo: boolean = false): any[] => {
-  const mockData = getMockRecords(key)
   const safeServerData = Array.isArray(serverData) ? serverData : []
+
+  // When live MongoDB Atlas is active (!isDemo), live database is the single authoritative source of truth.
+  // Do NOT re-inject obsolete dummy mock records from the browser's localStorage.
+  if (!isDemo) {
+    if (key === 'drivers' || key === 'users') {
+      const seen = new Set<string>()
+      return safeServerData.filter(user => {
+        if (!user || !user.username) return false
+        const u = user.username.toLowerCase().trim()
+        if (u === 'vinay_dobre' || u === 'aaryan_ver') return false
+        if (seen.has(u)) return false
+        seen.add(u)
+        return true
+      })
+    }
+    return safeServerData
+  }
+
+  const mockData = getMockRecords(key)
   
   // If demo data is hidden and server returned demo data, only return mocks
   if (isDemo && typeof window !== 'undefined' && localStorage.getItem('hide_demo_data') === 'true') {

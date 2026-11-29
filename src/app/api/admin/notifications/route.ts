@@ -81,7 +81,14 @@ export async function DELETE(request: NextRequest) {
     const client = await clientPromise
     const db = client.db('smarttracker')
 
-    await db.collection('notifications').deleteMany({ isRead: true })
+    const { searchParams } = new URL(request.url)
+    const clearAll = searchParams.get('all') === 'true'
+
+    if (clearAll) {
+      await db.collection('notifications').deleteMany({})
+    } else {
+      await db.collection('notifications').deleteMany({ isRead: true })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

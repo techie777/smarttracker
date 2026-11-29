@@ -24,19 +24,32 @@ export const authOptions = {
           const client = await clientPromise
           const db = client.db('smarttracker')
           
+          const cleanUsername = credentials.username.trim().toLowerCase()
           const user = await db.collection('users').findOne({
-            username: credentials.username
+            $or: [
+              { username: cleanUsername },
+              { username: { $regex: new RegExp(`^${cleanUsername}$`, 'i') } }
+            ]
           })
 
           if (!user) {
-            // Check if it's a demo/mock user even if DB is connected
+            // If live MongoDB is populated with users and this user is not found, reject login (user was deleted)
+            const liveUserCount = await db.collection('users').countDocuments()
+            if (liveUserCount > 0) {
+              return null
+            }
             return verifyDemoCredentials(credentials.username, credentials.password, expectedRole)
           }
 
-          const isPasswordValid = await bcrypt.compare(
-            credentials.password,
-            user.password
-          )
+          let isPasswordValid = false
+          if (user.password) {
+            isPasswordValid = await bcrypt.compare(credentials.password, user.password)
+          }
+          
+          // Direct fallback if plain text password was set in profile
+          if (!isPasswordValid && user.profile?.currentPassword) {
+            isPasswordValid = user.profile.currentPassword === credentials.password.trim()
+          }
 
           if (!isPasswordValid) {
             return null

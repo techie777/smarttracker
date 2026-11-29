@@ -415,13 +415,15 @@ export default function FamilyDocumentsPage() {
 
       {/* 4. DOCUMENTS GRID */}
       {filteredDocuments.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-8 text-center shadow-xs">
-          <p className="text-xs font-bold text-slate-500">कोई दस्तावेज़ नहीं है</p>
+        <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-12 text-center shadow-xs">
+          <div className="text-4xl mb-2.5">📂</div>
+          <p className="text-sm font-black text-slate-800 dark:text-white">कोई दस्तावेज़ उपलब्ध नहीं है (No Data Available)</p>
+          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">इस श्रेणी में अभी तक कोई पहचान पत्र या संपत्ति दस्तावेज़ नहीं जोड़ा गया है।</p>
           <Button
             onClick={() => openAddFullPage()}
-            className="mt-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-8 px-3"
+            className="mt-4 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-9 px-4 cursor-pointer gap-1.5 shadow-xs"
           >
-            <Plus className="w-3.5 h-3.5 mr-1" /> जोड़ें
+            <Plus className="w-4 h-4" /> + नया दस्तावेज़ जोड़ें
           </Button>
         </div>
       ) : (

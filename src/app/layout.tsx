@@ -27,7 +27,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased overflow-x-hidden`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -35,6 +35,17 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
+                // Ensure default theme is Light mode across all portals unless explicitly toggled
+                var t = localStorage.getItem('smart_theme');
+                if (t === 'dark') {
+                  document.documentElement.classList.add('dark');
+                  document.documentElement.style.colorScheme = 'dark';
+                } else {
+                  document.documentElement.classList.remove('dark');
+                  document.documentElement.style.colorScheme = 'light';
+                }
+
+                // Default font scale is 110% (17.6px)
                 var s = localStorage.getItem('smarttracker_font_scale');
                 if (s) {
                   var scale = parseInt(s, 10);
@@ -43,7 +54,7 @@ export default function RootLayout({
                     document.documentElement.style.setProperty('--app-font-size', px + 'px');
                   }
                 } else {
-                  document.documentElement.style.setProperty('--app-font-size', '16.5px');
+                  document.documentElement.style.setProperty('--app-font-size', '17.6px');
                 }
               } catch (e) {}
             `,
@@ -51,12 +62,12 @@ export default function RootLayout({
         />
       </head>
       <body 
-        className="min-h-full flex flex-col bg-background text-on-surface transition-colors duration-300 overflow-x-hidden"
+        className="min-h-full flex flex-col bg-background text-on-surface transition-colors duration-300"
         suppressHydrationWarning
       >
         <SafeThemeProvider 
           attribute="class" 
-          defaultTheme="dark" 
+          defaultTheme="light" 
           enableSystem={false} 
           disableTransitionOnChange
         >

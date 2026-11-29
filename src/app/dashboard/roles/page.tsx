@@ -10,7 +10,8 @@ import {
   ShieldCheck, Car, Milk, Home, CheckCircle2, 
   XCircle, Save, User, RefreshCw, Key, Settings, 
   Eye, EyeOff, FileText, Gauge, ChevronRight, Lock, Unlock,
-  Edit3, Copy, Check, Plus, AlertCircle, Phone, Smartphone
+  Edit3, Copy, Check, Plus, AlertCircle, Phone, Smartphone,
+  Trash2, Pause, Play, AlertTriangle
 } from 'lucide-react'
 import {
   Dialog,
@@ -119,6 +120,11 @@ export default function RolesManagementPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({})
+
+  const togglePasswordReveal = (username: string) => {
+    setRevealedPasswords(prev => ({ ...prev, [username]: !prev[username] }))
+  }
 
   // Edit User Modal State
   const [isEditUserOpen, setIsEditUserOpen] = useState(false)
@@ -136,6 +142,11 @@ export default function RolesManagementPage() {
   } | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [isUpdatingUser, setIsUpdatingUser] = useState(false)
+
+  // Delete & Pause Vendor States
+  const [userToDelete, setUserToDelete] = useState<{ userId?: string; username: string; name: string } | null>(null)
+  const [isDeletingUser, setIsDeletingUser] = useState(false)
+  const [togglingStatusUser, setTogglingStatusUser] = useState<string | null>(null)
 
   // Fetch Users & Roles from MongoDB
   const fetchRolesAndUsers = useCallback(async () => {
@@ -253,6 +264,67 @@ export default function RolesManagementPage() {
       alert('अपडेट के दौरान त्रुटि हुई')
     } finally {
       setIsUpdatingUser(false)
+    }
+  }
+
+  // Quick Toggle Vendor Account Status (Active <-> Paused)
+  const handleToggleUserStatus = async (user: any) => {
+    const currentStatus = (user.profile?.status || user.status) === 'paused' ? 'paused' : 'active'
+    const newStatus = currentStatus === 'active' ? 'paused' : 'active'
+    const uName = user.profile?.name || user.name || user.username
+
+    setTogglingStatusUser(user.username)
+    try {
+      const res = await fetch('/api/admin/roles', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user._id || user.id,
+          username: user.username,
+          status: newStatus
+        })
+      })
+      const data = await res.json()
+      if (data.success) {
+        setSavedSuccess(`'${uName}' का खाता ${newStatus === 'paused' ? 'पॉज़ (लॉगिन बंद)' : 'सक्रिय (लॉगिन चालू)'} हुआ!`)
+        setTimeout(() => setSavedSuccess(null), 4000)
+        await fetchRolesAndUsers()
+      } else {
+        alert(data.error || 'स्थिति बदलने में त्रुटि')
+      }
+    } catch (err) {
+      alert('स्थिति बदलने में त्रुटि हुई')
+    } finally {
+      setTogglingStatusUser(null)
+    }
+  }
+
+  // Delete Vendor Profile Completely
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete) return
+    setIsDeletingUser(true)
+    try {
+      const params = new URLSearchParams()
+      if (userToDelete.userId) params.append('userId', userToDelete.userId)
+      if (userToDelete.username) params.append('username', userToDelete.username)
+
+      const res = await fetch(`/api/admin/roles?${params.toString()}`, {
+        method: 'DELETE'
+      })
+      const data = await res.json()
+      if (data.success) {
+        setSavedSuccess(`वेंडर '${userToDelete.name}' की प्रोफाइल हमेशा के लिए हटा दी गई!`)
+        setTimeout(() => setSavedSuccess(null), 4000)
+        setUserToDelete(null)
+        setIsEditUserOpen(false)
+        await fetchRolesAndUsers()
+      } else {
+        alert(data.error || 'वेंडर हटाने में त्रुटि')
+      }
+    } catch (err) {
+      alert('वेंडर हटाने में त्रुटि हुई')
+    } finally {
+      setIsDeletingUser(false)
     }
   }
 
@@ -388,6 +460,8 @@ export default function RolesManagementPage() {
               const uAsset = u.profile?.assignedAsset || u.profile?.assignedVehicle || u.assignedVehicle || currentRole.assignedAsset
               const uStatus = (u.profile?.status || u.status) === 'paused' ? 'paused' : 'active'
               const isDefaultPassword = u.username === 'admin' ? 'admin123' : u.username === 'sorabh' ? 'milk123' : u.username === 'home' ? 'home123' : 'driver123'
+              const realPassword = u.profile?.currentPassword || isDefaultPassword
+              const isRevealed = revealedPasswords[u.username]
 
               return (
                 <div
@@ -417,15 +491,58 @@ export default function RolesManagementPage() {
                       </div>
                     </div>
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openEditUser(u)}
-                      className="h-8 text-xs font-bold rounded-md border-slate-200 dark:border-slate-700 hover:border-primary cursor-pointer gap-1"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-primary" />
-                      <span>एडिट</span>
-                    </Button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {u.username !== 'admin' && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={togglingStatusUser === u.username}
+                            onClick={() => handleToggleUserStatus(u)}
+                            className={cn(
+                              "h-8 text-[11px] font-bold rounded-md cursor-pointer gap-1 px-2 border",
+                              uStatus === 'active'
+                                ? "text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+                                : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            )}
+                            title={uStatus === 'active' ? "वेंडर का लॉगिन रोकें / पॉज़ करें" : "वेंडर का लॉगिन चालू करें"}
+                          >
+                            {uStatus === 'active' ? (
+                              <>
+                                <Pause className="w-3 h-3 text-amber-600" />
+                                <span>पॉज़</span>
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-3 h-3 text-emerald-600" />
+                                <span>चालू</span>
+                              </>
+                            )}
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setUserToDelete({ userId: u._id || u.id, username: u.username, name: uName })}
+                            className="h-8 text-[11px] font-bold rounded-md text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/40 cursor-pointer gap-1 px-2"
+                            title="वेंडर प्रोफाइल हमेशा के लिए हटाएं"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span className="hidden sm:inline">हटाएं</span>
+                          </Button>
+                        </>
+                      )}
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openEditUser(u)}
+                        className="h-8 text-[11px] font-bold rounded-md border-slate-200 dark:border-slate-700 hover:border-primary cursor-pointer gap-1 px-2.5"
+                      >
+                        <Edit3 className="w-3 h-3 text-primary" />
+                        <span>एडिट</span>
+                      </Button>
+                    </div>
                   </div>
 
                   {/* क्रेडेंशियल्स व असाइनमेंट बॉक्स */}
@@ -438,14 +555,22 @@ export default function RolesManagementPage() {
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500 font-semibold">डिफ़ॉल्ट/संभावित पासवर्ड:</span>
+                      <span className="text-slate-500 font-semibold">लॉगिन पासवर्ड:</span>
                       <div className="flex items-center gap-1.5">
-                        <code className="font-mono font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
-                          {isDefaultPassword}
+                        <code className="font-mono font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 min-w-[70px] text-center">
+                          {isRevealed ? realPassword : '••••••••'}
                         </code>
                         <button
                           type="button"
-                          onClick={() => copyCredentials(u.username, isDefaultPassword, u.username)}
+                          onClick={() => togglePasswordReveal(u.username)}
+                          className="p-1 text-slate-500 hover:text-primary cursor-pointer"
+                          title={isRevealed ? "छुपाएं" : "पासवर्ड देखें"}
+                        >
+                          {isRevealed ? <EyeOff className="w-3.5 h-3.5 text-primary" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyCredentials(u.username, realPassword, u.username)}
                           className="text-[10px] text-primary hover:underline font-bold cursor-pointer"
                           title="क्रेडेंशियल्स कॉपी करें"
                         >
@@ -684,26 +809,86 @@ export default function RolesManagementPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsEditUserOpen(false)}
-                  className="h-9 rounded-md text-xs font-bold px-4 border-slate-200 dark:border-slate-700 cursor-pointer"
-                >
-                  रद्द करें
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isUpdatingUser}
-                  className="h-9 rounded-md bg-primary hover:bg-primary/90 text-white font-bold text-xs px-5 shadow-xs cursor-pointer gap-1.5"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isUpdatingUser ? 'सेव हो रहा है...' : 'सुरक्षित करें 🚀'}</span>
-                </Button>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  {editingUser.userId && editingUser.username !== 'admin' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setUserToDelete({
+                          userId: editingUser.userId,
+                          username: editingUser.username,
+                          name: editingUser.name
+                        })
+                      }}
+                      className="h-9 rounded-md text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5 cursor-pointer px-2"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>प्रोफाइल हटाएं</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsEditUserOpen(false)}
+                    className="h-9 rounded-md text-xs font-bold px-4 border-slate-200 dark:border-slate-700 cursor-pointer"
+                  >
+                    रद्द करें
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isUpdatingUser}
+                    className="h-9 rounded-md bg-primary hover:bg-primary/90 text-white font-bold text-xs px-5 shadow-xs cursor-pointer gap-1.5"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{isUpdatingUser ? 'सेव हो रहा है...' : 'सुरक्षित करें 🚀'}</span>
+                  </Button>
+                </div>
               </div>
 
             </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* 6. DELETE VENDOR CONFIRMATION DIALOG */}
+      {userToDelete && (
+        <Dialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+          <DialogContent className="rounded-md border border-slate-200/90 dark:border-slate-800 p-6 shadow-2xl bg-white dark:bg-slate-900 max-w-sm text-center">
+            <DialogHeader className="flex flex-col items-center gap-3">
+              <div className="h-12 w-12 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-md flex items-center justify-center shadow-inner">
+                <Trash2 className="h-6 w-6" />
+              </div>
+              <DialogTitle className="text-base font-black text-slate-900 dark:text-white">
+                वेंडर प्रोफाइल हटाएं? (Delete Profile?)
+              </DialogTitle>
+              <DialogDescription className="text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                क्या आप वाकई <strong className="text-slate-800 dark:text-slate-200">{userToDelete.name} ({userToDelete.username})</strong> का खाता हमेशा के लिए हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setUserToDelete(null)} 
+                disabled={isDeletingUser}
+                className="rounded-md h-10 text-xs font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
+              >
+                रद्द करें (Cancel)
+              </Button>
+              <Button 
+                variant="destructive" 
+                onClick={handleConfirmDeleteUser} 
+                disabled={isDeletingUser}
+                className="rounded-md h-10 text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingUser ? 'हट रहा है...' : 'हाँ, हटाएं'}</span>
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
       )}

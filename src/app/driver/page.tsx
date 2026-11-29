@@ -12,9 +12,9 @@ import {
   Car, DollarSign, Calendar, TrendingUp, User, FileText, Settings, ShieldCheck, FileCheck,
   Wallet, ChevronRight, AlertCircle, CheckCircle, History, LogOut, Calculator,
   Camera, Landmark, Info, FileSearch, Ruler, RefreshCw, PlusCircle, 
-  CreditCard, Upload, Eye, X, FileMinus, Fingerprint, LucideIcon, Phone, Mail,
+  CreditCard, Upload, Download, Eye, X, FileMinus, Fingerprint, LucideIcon, Phone, Mail,
   Gauge, ShieldAlert, AlertTriangle, ExternalLink, Fuel, Wrench, Image as ImageIcon,
-    Menu, Award, Sparkles, ArrowLeft, Trash2, Plus, Clock
+    Menu, Award, Sparkles, ArrowLeft, Trash2, Plus, Clock, Minus, Type, Pencil, RotateCcw
 } from 'lucide-react'
 import { EarningRepository, CollectionRepository, DailyLogRepository, ChallanRepository } from '@/lib/repository'
 import { getMockRecords, mergeWithMock, saveMockRecord, reconcileLoan, reconcileFleetFinances } from '@/lib/mock-cache'
@@ -222,43 +222,92 @@ export default function DriverPage() {
     notes: ''
   })
 
-  // Credit Card Spends Tracker (Bill Date: 26th, Due Date: 11th)
-  const [cardSpends, setCardSpends] = useState<any[]>([
-    {
-      id: 'cc-1',
-      date: '2026-11-24',
-      amount: 2400,
-      purpose: 'CNG गैस व फ्यूल भरवाया (HPCL पंप)',
-      cardName: 'HDFC Millennia (••4021)'
-    },
-    {
-      id: 'cc-2',
-      date: '2026-11-18',
-      amount: 4200,
-      purpose: 'MRF नया फ्रंट टायर (Front Tire)',
-      cardName: 'SBI SimplyCLICK (••9182)'
-    },
-    {
-      id: 'cc-3',
-      date: '2026-11-12',
-      amount: 1000,
-      purpose: 'फास्टैग ऑटो-रीचार्ज (FASTag Recharge)',
-      cardName: 'HDFC Millennia (••4021)'
-    },
-    {
-      id: 'cc-4',
-      date: '2026-11-02',
-      amount: 3450,
-      purpose: 'गाड़ी सर्विस व ऑइल चेंज (राधा मोटर्स)',
-      cardName: 'ICICI Platinum (••1140)'
+  // Credit Card Spends Tracker (Bill Date: 26th, Due Date: 11th) - Clean state
+  const [cardSpends, setCardSpends] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('smarttracker_driver_card_spends_v2')
+        if (saved) return JSON.parse(saved)
+      } catch {}
     }
-  ])
+    return []
+  })
+
+  // Sync cardSpends to localStorage whenever updated
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(cardSpends))
+    }
+  }, [cardSpends])
+
+  // Vehicle Service Readings State (Current KM & Last Service KM - Editable)
+  const [serviceStats, setServiceStats] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('smarttracker_service_stats_v2')
+        if (saved) return JSON.parse(saved)
+      } catch {}
+    }
+    return {
+      currentReading: 72640,
+      lastServiceKm: 70000,
+      serviceInterval: 10000
+    }
+  })
+
+  // Sync serviceStats to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('smarttracker_service_stats_v2', JSON.stringify(serviceStats))
+    }
+  }, [serviceStats])
+
+  const [showEditServiceStatsModal, setShowEditServiceStatsModal] = useState(false)
+  const [statsEditForm, setStatsEditForm] = useState({
+    currentReading: '72640',
+    lastServiceKm: '70000',
+    serviceInterval: '10000'
+  })
+
+  const nextServiceKm = (Number(serviceStats.lastServiceKm) || 70000) + (Number(serviceStats.serviceInterval) || 10000)
+  const remainingServiceKm = Math.max(0, nextServiceKm - (Number(serviceStats.currentReading) || 0))
+
+  // Clean all legacy November dummy mock earnings from localStorage so November has all due pending
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const mockE = getMockRecords('earnings')
+        if (mockE && mockE.length > 0) {
+          const filtered = mockE.filter((e: any) => {
+            try {
+              const d = e.date instanceof Date ? e.date : new Date(e.date)
+              return !(d.getFullYear() === 2026 && d.getMonth() === 10)
+            } catch { return false }
+          })
+          localStorage.setItem('mock_earnings', JSON.stringify(filtered))
+        }
+        const mockC = getMockRecords('collections')
+        if (mockC && mockC.length > 0) {
+          const filteredC = mockC.filter((c: any) => {
+            try {
+              const d = c.date instanceof Date ? c.date : new Date(c.date)
+              return !(d.getFullYear() === 2026 && d.getMonth() === 10)
+            } catch { return false }
+          })
+          localStorage.setItem('mock_collections', JSON.stringify(filteredC))
+        }
+      } catch (err) {
+        console.error('Failed to purge legacy Nov earnings:', err)
+      }
+    }
+  }, [])
+
   const [showAddSpendModal, setShowAddSpendModal] = useState(false)
   const [newSpendForm, setNewSpendForm] = useState({
     date: format(new Date(), 'yyyy-MM-dd'),
     amount: '',
     purpose: '',
-    cardName: 'HDFC Bank (••4021)'
+    cardName: 'Jupiter CSB Bank'
   })
   const [loading, setLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -303,6 +352,45 @@ export default function DriverPage() {
   const [paymentData, setPaymentData] = useState({ method: '', otherName: '', screenshot: null as File | null, status: 'paid' as 'paid' | 'unpaid', amount: '' })
   const [formData, setFormData] = useState({ uber: '', ola: '', rapido: '', other: '', expense: '', expenseNote: '' })
   const [editDate, setEditDate] = useState<Date | null>(null)
+
+  // Font scale (default 110%)
+  const [fontScale, setFontScale] = useState<number>(110)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('smarttracker_font_scale')
+      if (saved) {
+        const parsed = parseInt(saved, 10)
+        if (parsed >= 80 && parsed <= 140) {
+          setFontScale(parsed)
+          const px = Math.round(16 * (parsed / 100) * 10) / 10
+          document.documentElement.style.setProperty('--app-font-size', `${px}px`)
+        }
+      } else {
+        document.documentElement.style.setProperty('--app-font-size', '17.6px')
+      }
+    }
+  }, [])
+
+  const adjustFontScale = (delta: number) => {
+    setFontScale(prev => {
+      const next = Math.min(135, Math.max(90, prev + delta))
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('smarttracker_font_scale', next.toString())
+        const px = Math.round(16 * (next / 100) * 10) / 10
+        document.documentElement.style.setProperty('--app-font-size', `${px}px`)
+      }
+      return next
+    })
+  }
+
+  const resetFontScale = () => {
+    setFontScale(110)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('smarttracker_font_scale', '110')
+      document.documentElement.style.setProperty('--app-font-size', '17.6px')
+    }
+  }
 
   const fetchDriverData = useCallback(async () => {
     setLoading(true)
@@ -391,19 +479,17 @@ export default function DriverPage() {
 
       data.earnings = uniqueEarnings;
 
-      // SENIOR FIX: Daily Logs & Challans Synchronization
+      // Live Daily Logs & Challans Synchronization
       const serverLogs = data.dailyLogs || []
-      const mergedLogs = mergeWithMock('daily-logs', serverLogs, isDemo)
       const vPlate = data.vehicle?.registrationNumber
-      const myLogs = mergedLogs.filter((l: any) => 
+      const myLogs = serverLogs.filter((l: any) => 
         l.driverId === session?.user?.id || 
         (vPlate && l.vehiclePlate?.toUpperCase() === vPlate?.toUpperCase())
       )
       data.dailyLogs = myLogs
 
       const serverChallans = data.challans || []
-      const mergedChallans = mergeWithMock('challans', serverChallans, isDemo)
-      const myChallans = mergedChallans.filter((c: any) => 
+      const myChallans = serverChallans.filter((c: any) => 
         !vPlate || c.vehiclePlate?.toUpperCase() === vPlate?.toUpperCase()
       )
       data.challans = myChallans
@@ -726,7 +812,7 @@ export default function DriverPage() {
     
     const dailyRent = Number(driverData?.vehicle?.dailyRent) || 
                        Number(driverData?.profile?.profile?.dailyRent) || 
-                       Number(driverData?.profile?.dailyRent) || 500
+                       Number(driverData?.profile?.dailyRent) || 465
     const monthlyEmi = Number(driverData?.loan?.monthlyEmi) || 0
     
     let totalPaid = 0
@@ -882,11 +968,13 @@ export default function DriverPage() {
 
   const todayEarning = rawTodayEarning !== undefined && rawTodayEarning !== null
     ? Number(rawTodayEarning)
-    : (todayLog ? 0 : 2850);
+    : (todayLog ? (Number(todayLog.earnings?.total) || 0) : 0);
 
-  const todayCng = todayLog?.expenses?.cng ?? todayLog?.expenses?.total ?? (todayLog ? 0 : 650);
-  const todayNet = todayLog?.netProfit ?? (todayEarning > 0 ? Math.max(0, todayEarning - todayCng) : 2200);
-  const todayKm = todayLog?.totalKm ?? (todayLog ? 0 : 142);
+  const todayCng = Number(todayLog?.expenses?.cng ?? todayLog?.expenses?.total ?? 0);
+  const todayNet = todayLog?.netProfit !== undefined
+    ? Number(todayLog.netProfit)
+    : (todayEarning > 0 ? Math.max(0, todayEarning - todayCng) : 0);
+  const todayKm = Number(todayLog?.totalKm || 0);
 
   // 2. Week's Earning
   const logsWeekSum = myDailyLogs.reduce((acc: number, l: any) => {
@@ -898,7 +986,7 @@ export default function DriverPage() {
     } catch {}
     return acc;
   }, 0);
-  const weekEarning = logsWeekSum > 0 ? logsWeekSum : (todayEarning * 6.2);
+  const weekEarning = logsWeekSum;
 
   // 3. Month's Earning
   const logsMonthSum = myDailyLogs.reduce((acc: number, l: any) => {
@@ -910,7 +998,7 @@ export default function DriverPage() {
     } catch {}
     return acc;
   }, 0);
-  const monthEarning = logsMonthSum > 0 ? logsMonthSum : Math.round(weekEarning * 3.6);
+  const monthEarning = logsMonthSum;
 
   // Reusable Monthly Rent Ledger Section
   const dailySettlementView = (
@@ -926,7 +1014,7 @@ export default function DriverPage() {
               </h3>
             </div>
             <p className="text-xs text-slate-500 font-semibold mt-0.5">
-              प्रतिदिन निर्धारित किराया: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> • भुगतान व रसीद रिकॉर्ड
+              प्रतिदिन निर्धारित कार EMI: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> (मासिक ₹13,950 EMI) • भुगतान व रसीद रिकॉर्ड
             </p>
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
@@ -952,25 +1040,40 @@ export default function DriverPage() {
                 ))}
               </select>
             </div>
-            <Button onClick={exportLedgerToPDF} variant="outline" size="sm" className="h-9 rounded-xl border-slate-300 text-slate-700 font-bold hover:bg-primary hover:text-white hover:border-primary transition-all shadow-xs text-xs cursor-pointer">
-              <Upload className="h-3.5 w-3.5 mr-1.5" /> Export PDF
+            <Button 
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('mock_earnings');
+                  localStorage.removeItem('mock_collections');
+                }
+                setDriverData((prev: any) => prev ? ({ ...prev, earnings: [] }) : prev);
+              }} 
+              size="sm" 
+              variant="outline"
+              className="h-9 rounded-md border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3"
+              title="नवंबर के सभी रिकॉर्ड खाली कर ऑल पेंडिंग करें"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-amber-700" /> <span>ऑल पेंडिंग (Reset)</span>
+            </Button>
+            <Button onClick={exportLedgerToPDF} size="sm" className="h-9 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3.5">
+              <Download className="h-3.5 w-3.5" /> <span>Export PDF</span>
             </Button>
           </div>
         </div>
 
         {/* Rent Quick Summary Pills */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 bg-slate-50/60 border-b border-slate-100 text-xs">
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200/80">
+          <div className="bg-white p-2.5 rounded-md border border-slate-200/80">
             <span className="text-[10px] font-bold uppercase text-slate-400 block">कुल जमा किराया</span>
             <span className="text-sm font-extrabold text-emerald-600">₹{totalPaid.toLocaleString('en-IN')}</span>
           </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200/80">
+          <div className="bg-white p-2.5 rounded-md border border-slate-200/80">
             <span className="text-[10px] font-bold uppercase text-slate-400 block">आज का स्टेटस</span>
             <span className={cn("text-sm font-extrabold", isTodayPaid ? "text-emerald-600" : "text-amber-600")}>
               {isTodayPaid ? "जमा है ✓" : "भुगतान बाकी ⚡"}
             </span>
           </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200/80 col-span-2 sm:col-span-1">
+          <div className="bg-white p-2.5 rounded-md border border-slate-200/80 col-span-2 sm:col-span-1">
             <span className="text-[10px] font-bold uppercase text-slate-400 block">सक्रिय कार्य दिवस</span>
             <span className="text-sm font-extrabold text-slate-800">{daysTracked} / {totalDays} दिन</span>
           </div>
@@ -1002,16 +1105,23 @@ export default function DriverPage() {
     </div>
   );
 
+  const getStandardGreeting = () => {
+    const hour = new Date().getHours()
+    if (hour < 12) return "Good Morning!"
+    if (hour < 17) return "Good Afternoon!"
+    return "Good Evening!"
+  }
+
   const overviewCard = (
     <div className="space-y-5">
       {/* 1. Welcome & Greeting Banner with Emojis */}
-      <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-primary text-white rounded-3xl p-5 sm:p-6 shadow-md shadow-primary/20 relative overflow-hidden">
+      <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-primary text-white rounded-md p-5 sm:p-6 shadow-md shadow-primary/20 relative overflow-hidden">
         <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-lg text-white">
-                👋 राम-राम, {session?.user?.name || 'Vinay'} जी!
+              <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded text-white">
+                👋 {getStandardGreeting()} {session?.user?.name || 'Vinay Dobre'}!
               </span>
               <span className="text-xs text-white/80 font-medium">
                 • {format(new Date(), 'eeee, d MMMM yyyy')}
@@ -1025,13 +1135,23 @@ export default function DriverPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Badge className={cn(
-              "border-0 text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-xs",
+              "border-0 text-xs font-extrabold px-3 py-1.5 rounded-md shadow-xs",
               todayLog ? "bg-emerald-400 text-emerald-950" : "bg-amber-400 text-amber-950"
             )}>
               {todayLog ? "🟢 आज की शिफ्ट दर्ज ✓" : "⚡ शिफ्ट बाकी है"}
             </Badge>
+
+            {/* Plus Button right after Shift Baki */}
+            <Button
+              onClick={openDailyShiftModal}
+              size="sm"
+              className="h-8 rounded-md bg-white text-slate-900 hover:bg-slate-100 font-black text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all"
+            >
+              <Plus className="w-3.5 h-3.5 text-primary" />
+              <span>आज का काम दर्ज करें</span>
+            </Button>
           </div>
         </div>
       </div>
@@ -1039,12 +1159,12 @@ export default function DriverPage() {
       {/* 2. Top 3 Trending Earning Stat Cards (Today, Week, Month) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
         {/* Today's Earning */}
-        <div className="bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50 border-2 border-emerald-300/80 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
+        <div className="bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50 border border-emerald-300/80 rounded-md p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
               <span className="text-base">💵</span> आज की कमाई (Today)
             </span>
-            <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+            <div className="h-8 w-8 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
@@ -1053,20 +1173,26 @@ export default function DriverPage() {
               ₹{todayEarning.toLocaleString('en-IN')}
             </p>
             <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-              <span>⚡ {todayKm} KM रन</span>
-              <span>•</span>
-              <span>बचत: ₹{todayNet.toLocaleString('en-IN')}</span>
+              {todayLog ? (
+                <>
+                  <span>⚡ {todayKm} KM रन</span>
+                  <span>•</span>
+                  <span>बचत: ₹{todayNet.toLocaleString('en-IN')}</span>
+                </>
+              ) : (
+                <span>⚡ आज की शिफ्ट बाकी है</span>
+              )}
             </p>
           </div>
         </div>
 
         {/* This Week's Earning */}
-        <div className="bg-gradient-to-br from-sky-50 via-white to-sky-50/50 border-2 border-sky-300/80 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
+        <div className="bg-gradient-to-br from-sky-50 via-white to-sky-50/50 border border-sky-300/80 rounded-md p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-sky-800 uppercase tracking-wide flex items-center gap-1.5">
               <span className="text-base">📅</span> इस हफ्ते (This Week)
             </span>
-            <div className="h-8 w-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xs">
+            <div className="h-8 w-8 rounded-md bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xs">
               <Calendar className="h-4 w-4" />
             </div>
           </div>
@@ -1075,18 +1201,18 @@ export default function DriverPage() {
               ₹{weekEarning.toLocaleString('en-IN')}
             </p>
             <p className="text-[11px] font-bold text-sky-600 flex items-center gap-1">
-              <span>🗓️ 7 दिनों का कुल योग</span>
+              <span>🗓️ {myDailyLogs.length > 0 ? '7 दिनों का कुल योग' : 'कोई रिकॉर्ड दर्ज नहीं है'}</span>
             </p>
           </div>
         </div>
 
         {/* This Month's Earning */}
-        <div className="bg-gradient-to-br from-purple-50 via-white to-purple-50/50 border-2 border-purple-300/80 rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
+        <div className="bg-gradient-to-br from-purple-50 via-white to-purple-50/50 border border-purple-300/80 rounded-md p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-purple-800 uppercase tracking-wide flex items-center gap-1.5">
               <span className="text-base">🏆</span> इस महीने (Monthly)
             </span>
-            <div className="h-8 w-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-xs">
+            <div className="h-8 w-8 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-xs">
               <Award className="h-4 w-4" />
             </div>
           </div>
@@ -1103,8 +1229,8 @@ export default function DriverPage() {
 
       {/* 3. Secondary Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-white p-3.5 rounded-md border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="h-10 w-10 rounded-md bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
             ⛽
           </div>
           <div>
@@ -1113,20 +1239,20 @@ export default function DriverPage() {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-white p-3.5 rounded-md border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="h-10 w-10 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
             🚕
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">दैनिक किराया</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">दैनिक कार EMI</p>
             <p className="text-sm sm:text-base font-black text-slate-900">
               ₹{dailyRent} <span className={cn("text-[10px] font-bold ml-1", isTodayPaid ? "text-emerald-600" : "text-amber-600")}>({isTodayPaid ? 'जमा ✓' : 'बाकी'})</span>
             </p>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-white p-3.5 rounded-md border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="h-10 w-10 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
             📈
           </div>
           <div>
@@ -1135,8 +1261,8 @@ export default function DriverPage() {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+        <div className="bg-white p-3.5 rounded-md border border-slate-200/90 shadow-xs flex items-center gap-3">
+          <div className="h-10 w-10 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
             🚨
           </div>
           <div>
@@ -1148,16 +1274,16 @@ export default function DriverPage() {
         </div>
       </div>
 
-      {/* Service Book & Credit Card Quick Access Tiles */}
+      {/* Service Book & Credit Card Quick Access Tiles (Rectangular with subtle radius) */}
       <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => { setActiveTab('serviceBook'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          className="p-3.5 rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-50/30 hover:border-amber-400 text-left transition-all shadow-xs group cursor-pointer"
+          className="p-3.5 rounded-md border border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-50/30 hover:border-amber-400 text-left transition-all shadow-xs group cursor-pointer"
         >
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xl">🛠️</span>
             <span className="text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
-              80,000 KM ड्यू
+              {Number(nextServiceKm).toLocaleString('en-IN')} KM ड्यू
             </span>
           </div>
           <p className="text-xs font-black text-slate-900 group-hover:text-amber-800 transition-colors">
@@ -1170,7 +1296,7 @@ export default function DriverPage() {
 
         <button
           onClick={() => { setActiveTab('creditCard'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          className="p-3.5 rounded-xl border border-pink-200/80 bg-gradient-to-br from-pink-50 to-rose-50/30 hover:border-pink-400 text-left transition-all shadow-xs group cursor-pointer"
+          className="p-3.5 rounded-md border border-pink-200/80 bg-gradient-to-br from-pink-50 to-rose-50/30 hover:border-pink-400 text-left transition-all shadow-xs group cursor-pointer"
         >
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xl">💳</span>
@@ -1187,8 +1313,129 @@ export default function DriverPage() {
         </button>
       </div>
 
-      {/* 4. Single Shift Action Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
+      {/* 4. Car Fixed & Running Cost Breakdown Card (Monthly vs Daily) */}
+      <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200/90 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black border border-amber-200 dark:border-amber-800">
+              🚗
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                कार मासिक व दैनिक फिक्स खर्च ब्रेकडाउन (Car Cost Breakdown)
+              </h3>
+              <p className="text-[11px] text-slate-500 font-medium">
+                Swift Dzire व Hyundai Aura का वास्तविक मासिक बजट बनाम दैनिक लागत
+              </p>
+            </div>
+          </div>
+          <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border-0 text-[10px] font-black self-start sm:self-auto">
+            ब्रेक-ईवन लक्ष्य: ₹1,835 / दिन
+          </Badge>
+        </div>
+
+        {/* 6 Expense Tiles in Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+          
+          {/* 1. Car EMI */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">🏦 कार EMI</span>
+              <Badge className="text-[9px] font-extrabold bg-blue-100 text-blue-700 border-0">1 तारीख को देय</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹13,950 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200">₹465 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">प्रति माह 1 तारीख को फिक्स देय</span>
+          </div>
+
+          {/* 2. Service & Maintenance */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">🛠️ सर्विस व मेंटेनेंस</span>
+              <Badge className="text-[9px] font-extrabold bg-amber-100 text-amber-700 border-0">फिक्स बजट</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹1,500 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-amber-600 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200">₹50 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">इंजन ऑयल, ब्रेक पैड, फिल्टर आदि</span>
+          </div>
+
+          {/* 3. Insurance */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">🛡️ कमर्शियल बीमा</span>
+              <Badge className="text-[9px] font-extrabold bg-purple-100 text-purple-700 border-0">वार्षिक / 12</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹2,000 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-purple-600 bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.5 rounded border border-purple-200">₹70 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">फुल कॉम्प्रिहेंसिव टैक्सी बीमा</span>
+          </div>
+
+          {/* 4. Daily CNG Cost */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">⛽ CNG ईंधन खर्च</span>
+              <Badge className="text-[9px] font-extrabold bg-emerald-100 text-emerald-700 border-0">रनिंग फ्यूल</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹13,500 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200">₹450 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">दैनिक औसत रनिंग 100-150 KM</span>
+          </div>
+
+          {/* 5. Daily Driving / Operator Rent Cost */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">👨‍✈️ चालक खर्च / ड्राइविंग दैनिक</span>
+              <Badge className="text-[9px] font-extrabold bg-teal-100 text-teal-700 border-0">दैनिक देय</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹19,500 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-teal-600 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200">₹600 - ₹700 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">चालक देय / किराया (औसत ₹650 /दिन)</span>
+          </div>
+
+          {/* 6. Driver Platform Pass */}
+          <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-md border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700 dark:text-slate-300">📱 प्लेटफॉर्म पास (Rapido/Uber)</span>
+              <Badge className="text-[9px] font-extrabold bg-indigo-100 text-indigo-700 border-0">सब्सक्रिप्शन</Badge>
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span className="text-base font-black font-mono text-slate-900 dark:text-white">₹4,500 <span className="text-[10px] font-normal text-slate-500">/माह</span></span>
+              <span className="font-black font-mono text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200">₹150 /दिन</span>
+            </div>
+            <span className="text-[10px] text-slate-500 block">रैपिडो व उबर अनिवार्य दैनिक पास</span>
+          </div>
+
+        </div>
+
+        {/* Total Cost Summary Bar */}
+        <div className="bg-slate-900 text-white p-3.5 rounded-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+          <div>
+            <span className="text-slate-400 font-semibold block text-[11px]">कुल मासिक संचालन लागत (Fixed + Running):</span>
+            <span className="text-base sm:text-lg font-black font-mono text-amber-400">
+              ₹54,950 <span className="text-xs font-normal text-slate-300">/मासिक खर्च</span>
+            </span>
+          </div>
+          <div className="sm:text-right">
+            <span className="text-slate-400 font-semibold block text-[11px]">कुल दैनिक खर्च (Breakeven Target):</span>
+            <span className="text-base sm:text-lg font-black font-mono text-emerald-400">
+              ₹1,835 <span className="text-xs font-normal text-slate-300">/दिन आवश्यक ग्रॉस कमाई</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Single Shift Action Card */}
+      <div className="bg-white rounded-md border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
         {todayLog ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -1405,10 +1652,21 @@ export default function DriverPage() {
               );
             })
           ) : (
-            <div className="text-center py-16">
-              <Gauge className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-              <p className="font-black text-slate-700">No shifts recorded yet</p>
-              <p className="text-xs text-slate-400 mt-1">Click "Log Today's Shift" to record your daily meter and revenue.</p>
+            <div className="text-center py-14 px-4 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+              <div className="text-4xl mb-2.5">🚖</div>
+              <p className="font-black text-slate-800 text-sm">कोई शिफ्ट रिकॉर्ड उपलब्ध नहीं है (No Data Available)</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                पोर्टल तैयार है। आज की शिफ्ट पूरी होने पर मीटर रीडिंग, प्लेटफ़ॉर्म कमाई व CNG खर्च का हिसाब दर्ज करें।
+              </p>
+              <div className="mt-4">
+                <Button
+                  onClick={openDailyShiftModal}
+                  className="h-9 px-4 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs shadow-sm cursor-pointer gap-1.5"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  <span>+ आज का काम दर्ज करें</span>
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -1564,32 +1822,103 @@ export default function DriverPage() {
             </p>
           </div>
 
-          <Button
-            onClick={() => setShowAddServiceModal(true)}
-            className="h-10 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            <span>+ नई सर्विस दर्ज करें</span>
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              onClick={() => {
+                setStatsEditForm({
+                  currentReading: String(serviceStats.currentReading),
+                  lastServiceKm: String(serviceStats.lastServiceKm),
+                  serviceInterval: String(serviceStats.serviceInterval || 10000)
+                });
+                setShowEditServiceStatsModal(true);
+              }}
+              variant="outline"
+              className="h-10 px-3.5 rounded-xl border-amber-300 text-amber-900 bg-white/90 hover:bg-white font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+              title="वर्तमान मीटर व पिछली सर्विस रीडिंग एडिट करें"
+            >
+              <Pencil className="h-3.5 w-3.5 text-amber-700" />
+              <span>रीडिंग एडिट करें</span>
+            </Button>
+
+            <Button
+              onClick={() => setShowAddServiceModal(true)}
+              className="h-10 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>+ नई सर्विस दर्ज करें</span>
+            </Button>
+          </div>
         </div>
 
-        {/* Status Metrics Bar */}
+        {/* Status Metrics Bar with Quick Edit Buttons */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-          <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs">
-            <p className="text-[10px] font-black uppercase text-slate-400">वर्तमान मीटर</p>
-            <p className="text-base font-black text-slate-900 mt-0.5 font-mono">72,640 KM</p>
+          {/* 1. Current Meter */}
+          <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs relative group">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black uppercase text-slate-400">वर्तमान मीटर</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatsEditForm({
+                    currentReading: String(serviceStats.currentReading),
+                    lastServiceKm: String(serviceStats.lastServiceKm),
+                    serviceInterval: String(serviceStats.serviceInterval || 10000)
+                  });
+                  setShowEditServiceStatsModal(true);
+                }}
+                className="h-6 w-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 flex items-center justify-center transition-all cursor-pointer"
+                title="वर्तमान मीटर रीडिंग बदलें"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+            </div>
+            <p className="text-base font-black text-slate-900 mt-1 font-mono">
+              {Number(serviceStats.currentReading).toLocaleString('en-IN')} KM
+            </p>
           </div>
-          <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs">
-            <p className="text-[10px] font-black uppercase text-slate-400">पिछली सर्विस</p>
-            <p className="text-base font-black text-slate-900 mt-0.5 font-mono">70,000 KM</p>
+
+          {/* 2. Last Service */}
+          <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs relative group">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black uppercase text-slate-400">पिछली सर्विस</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatsEditForm({
+                    currentReading: String(serviceStats.currentReading),
+                    lastServiceKm: String(serviceStats.lastServiceKm),
+                    serviceInterval: String(serviceStats.serviceInterval || 10000)
+                  });
+                  setShowEditServiceStatsModal(true);
+                }}
+                className="h-6 w-6 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 flex items-center justify-center transition-all cursor-pointer"
+                title="पिछली सर्विस रीडिंग बदलें"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+            </div>
+            <p className="text-base font-black text-slate-900 mt-1 font-mono">
+              {Number(serviceStats.lastServiceKm).toLocaleString('en-IN')} KM
+            </p>
           </div>
+
+          {/* 3. Next Service Due */}
           <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs">
             <p className="text-[10px] font-black uppercase text-slate-400">अगली सर्विस ड्यू</p>
-            <p className="text-base font-black text-amber-600 mt-0.5 font-mono">80,000 KM</p>
+            <p className="text-base font-black text-amber-600 mt-1 font-mono">
+              {Number(nextServiceKm).toLocaleString('en-IN')} KM
+            </p>
           </div>
+
+          {/* 4. Remaining KM */}
           <div className="bg-white p-3 rounded-xl border border-amber-100 shadow-xs">
             <p className="text-[10px] font-black uppercase text-slate-400">सर्विस तक बाकी</p>
-            <p className="text-base font-black text-emerald-600 mt-0.5 font-mono">7,360 KM</p>
+            <p className={cn(
+              "text-base font-black mt-1 font-mono",
+              remainingServiceKm <= 1000 ? "text-rose-600" : remainingServiceKm <= 3000 ? "text-amber-600" : "text-emerald-600"
+            )}>
+              {Number(remainingServiceKm).toLocaleString('en-IN')} KM
+            </p>
           </div>
         </div>
       </div>
@@ -1662,134 +1991,150 @@ export default function DriverPage() {
   );
 
   // ----------------------------------------------------
-  // CREDIT CARD SPENDS VIEW
+  // CREDIT CARD SPENDS VIEW (Clean & Text-Free)
   // ----------------------------------------------------
   const totalCardSpend = cardSpends.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
 
   const creditCardView = (
-    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300 pb-12 w-full">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-br from-pink-500/10 via-rose-50 to-pink-50/40 border border-pink-200/80 p-5 sm:p-6 rounded-2xl shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Badge className="bg-pink-600 text-white border-0 text-[10px] font-black uppercase px-2 py-0.5">
-                Vendor Card Ledger
-              </Badge>
-              <Badge className="bg-purple-100 text-purple-800 border-0 text-[10px] font-black">
-                Cycle: 26th — 11th
-              </Badge>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-              💳 क्रेडिट कार्ड खर्च ट्रैकर (Credit Card Spend)
+    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300 pb-12 w-full">
+      {/* Top Action Bar with Back on Left and Cross on Right */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setActiveTab('overview')}
+            className="h-8 w-8 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0 cursor-pointer"
+            title="वापस जाएं (Back)"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center text-lg sm:text-xl shrink-0">
+            💳
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-black text-slate-900 leading-tight truncate">
+              क्रेडिट कार्ड खर्च (Jupiter CSB Bank)
             </h2>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">
-              क्रेडिट कार्ड पर होने वाले सभी खर्च, बिल जनरेशन व अंतिम देय तिथि का रिकॉर्ड
+            <p className="text-[11px] font-semibold text-slate-400 truncate">
+              बिल साइकिल: 26th — 11th
             </p>
           </div>
+        </div>
 
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
             onClick={() => setShowAddSpendModal(true)}
-            className="h-10 px-4 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-bold text-xs shadow-md shadow-pink-600/20 flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="h-8 sm:h-9 px-3 sm:px-3.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <Plus className="h-4 w-4" />
-            <span>+ नया खर्च जोड़ें</span>
+            <Plus className="h-3.5 w-3.5" />
+            <span>नया खर्च</span>
           </Button>
-        </div>
-
-        {/* Bill Cycle Banner */}
-        <div className="bg-white/90 p-3.5 sm:p-4 rounded-xl border border-pink-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center font-black text-base shrink-0">
-              📅
-            </div>
-            <div>
-              <p className="text-xs font-black text-slate-900">
-                बिल तारीख: <span className="text-pink-600">हर महीने की 26 तारीख</span> (26th of Month)
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500">
-                अंतिम देय तिथि: <span className="text-emerald-700 font-bold">आगामी माह की 11 तारीख (11th of Next Month)</span>
-              </p>
-            </div>
-          </div>
-          <Badge className="bg-emerald-100 text-emerald-800 border-0 font-extrabold text-xs px-3 py-1 w-fit">
-            ✓ पेमेंट साइकिल एक्टिव
-          </Badge>
-        </div>
-
-        {/* 3 Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-          <div className="bg-white p-3 rounded-xl border border-pink-100 shadow-xs">
-            <p className="text-[10px] font-black uppercase text-slate-400">कुल दर्ज खर्च</p>
-            <p className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-              ₹{totalCardSpend.toLocaleString('en-IN')}
-            </p>
-          </div>
-          <div className="bg-white p-3 rounded-xl border border-pink-100 shadow-xs">
-            <p className="text-[10px] font-black uppercase text-slate-400">बिल जनरेशन</p>
-            <p className="text-base sm:text-lg font-black text-pink-600 mt-0.5">
-              26 {format(new Date(), 'MMM')}
-            </p>
-          </div>
-          <div className="bg-white p-3 rounded-xl border border-pink-100 shadow-xs col-span-2 sm:col-span-1">
-            <p className="text-[10px] font-black uppercase text-slate-400">अंतिम देय तारीख (Due Date)</p>
-            <p className="text-base sm:text-lg font-black text-purple-700 mt-0.5">
-              11 {format(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 11), 'MMM yyyy')}
-            </p>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setActiveTab('overview')}
+            className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+            title="बंद करें (Close)"
+          >
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 
-      {/* Credit Card Spends Table */}
-      <div className="bg-white rounded-xl shadow-xs border border-slate-200/90 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-          <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
-            📋 खर्च विवरण (Card Expenses - {cardSpends.length})
+      {/* 3 Metric Pills */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs text-center">
+          <p className="text-[10px] font-bold uppercase text-slate-400">कुल खर्च</p>
+          <p className="text-base sm:text-lg font-black text-slate-900 font-mono mt-0.5">
+            ₹{totalCardSpend.toLocaleString('en-IN')}
+          </p>
+        </div>
+        <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs text-center">
+          <p className="text-[10px] font-bold uppercase text-slate-400">बिल तारीख</p>
+          <p className="text-base sm:text-lg font-black text-pink-600 font-mono mt-0.5">
+            26 तारीख
+          </p>
+        </div>
+        <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs text-center">
+          <p className="text-[10px] font-bold uppercase text-slate-400">अंतिम देय</p>
+          <p className="text-base sm:text-lg font-black text-purple-700 font-mono mt-0.5">
+            11 तारीख
+          </p>
+        </div>
+      </div>
+
+      {/* Spends List / Clean Empty State */}
+      <div className="bg-white rounded-xl shadow-2xs border border-slate-200/90 overflow-hidden">
+        <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+          <h3 className="font-extrabold text-xs text-slate-900 flex items-center gap-1.5">
+            <span>📋</span> खर्च विवरण ({cardSpends.length})
           </h3>
-          <span className="text-xs font-black text-pink-700">
-            योग: ₹{totalCardSpend.toLocaleString('en-IN')}
+          <span className="text-xs font-black text-pink-700 font-mono">
+            ₹{totalCardSpend.toLocaleString('en-IN')}
           </span>
         </div>
 
-        <div className="w-full overflow-hidden">
-          <table className="w-full table-fixed text-left">
-            <thead className="bg-slate-50/80 border-b border-slate-200">
-              <tr>
-                <th className="w-[30%] sm:w-[25%] px-3 py-3 text-[10px] sm:text-[11px] font-black uppercase text-slate-500">तारीख (Date)</th>
-                <th className="w-[45%] sm:w-[50%] px-3 py-3 text-[10px] sm:text-[11px] font-black uppercase text-slate-500">मद / विवरण (Purpose)</th>
-                <th className="w-[25%] px-3 py-3 text-[10px] sm:text-[11px] font-black uppercase text-slate-500 text-right">राशि (Amount)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {cardSpends.map((item: any, i: number) => (
-                <tr key={item.id || i} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-3 py-3">
-                    <p className="font-extrabold text-xs text-slate-800">
-                      {format(parseISO(item.date), 'dd MMM yyyy')}
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-semibold truncate">{item.cardName}</p>
-                  </td>
-                  <td className="px-3 py-3">
-                    <p className="font-bold text-xs text-slate-900 leading-snug">
-                      {item.purpose}
-                    </p>
-                  </td>
-                  <td className="px-3 py-3 text-right">
-                    <span className="font-black text-sm text-pink-700">
-                      ₹{Number(item.amount).toLocaleString('en-IN')}
-                    </span>
-                    <button
-                      onClick={() => setCardSpends(prev => prev.filter(c => c.id !== item.id))}
-                      className="block text-[10px] text-slate-400 hover:text-rose-500 font-bold ml-auto mt-0.5"
-                    >
-                      हटाएं
-                    </button>
-                  </td>
+        {cardSpends.length === 0 ? (
+          <div className="py-12 px-4 text-center">
+            <div className="text-3xl mb-2">💳</div>
+            <p className="font-black text-slate-800 text-sm">
+              कोई कार्ड खर्च दर्ज नहीं है (No Data Available)
+            </p>
+            <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
+              गाड़ी के लिए क्रेडिट कार्ड से किया गया कोई भी खर्च (ईंधन, फास्टैग, मेंटेनेंस) यहाँ दर्ज करें।
+            </p>
+            <Button
+              onClick={() => setShowAddSpendModal(true)}
+              className="mt-3.5 h-8 px-3.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>+ नया खर्च दर्ज करें</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="w-full overflow-hidden">
+            <table className="w-full table-fixed text-left text-xs">
+              <thead className="bg-slate-50/80 border-b border-slate-200">
+                <tr>
+                  <th className="w-[30%] px-3 py-2.5 font-bold uppercase text-[10px] text-slate-500">तारीख</th>
+                  <th className="w-[45%] px-3 py-2.5 font-bold uppercase text-[10px] text-slate-500">विवरण</th>
+                  <th className="w-[25%] px-3 py-2.5 font-bold uppercase text-[10px] text-slate-500 text-right">राशि</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {cardSpends.map((item: any, i: number) => (
+                  <tr key={item.id || i} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-3 py-2.5">
+                      <p className="font-bold text-xs text-slate-800">
+                        {item.date}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">{item.cardName}</p>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <p className="font-medium text-xs text-slate-900 leading-snug">
+                        {item.purpose}
+                      </p>
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <span className="font-black text-xs text-pink-700 font-mono">
+                        ₹{Number(item.amount).toLocaleString('en-IN')}
+                      </span>
+                      <button
+                        onClick={() => setCardSpends(prev => prev.filter(c => c.id !== item.id))}
+                        className="block text-[10px] text-slate-400 hover:text-rose-500 font-bold ml-auto mt-0.5 cursor-pointer"
+                      >
+                        हटाएं
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1863,25 +2208,25 @@ export default function DriverPage() {
     },
     { 
       id: 'ledger', 
-      label: 'किराया बहीखाता (Rent Ledger)', 
+      label: 'कार EMI व लेज़र (Car EMI Ledger)', 
       emoji: '📒', 
-      desc: 'महीने का किराया व रसीद अपलोड',
+      desc: 'दैनिक ₹465 EMI व रसीद अपलोड',
       icon: Wallet, 
       color: 'bg-indigo-100 text-indigo-700' 
     },
     { 
       id: 'loan', 
-      label: 'लोन व EMI (Loan Tracker)', 
+      label: 'गाड़ी लोन व EMI (Loan Tracker)', 
       emoji: '💳', 
-      desc: 'गाड़ी लोन व मासिक किस्त',
+      desc: 'मासिक ₹13,950 EMI व लोन स्थिति',
       icon: History, 
       color: 'bg-violet-100 text-violet-700' 
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-12 relative overflow-x-hidden font-sans">
-      {/* Trending Modern Executive Header */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-12 relative overflow-x-clip font-sans">
+      {/* Trending Modern Executive Header (Sticky Top Bar on Scroll) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs px-4 sm:px-8 py-3">
         <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto">
           {/* Driver Identity */}
@@ -1947,46 +2292,43 @@ export default function DriverPage() {
           />
 
           {/* Drawer Body */}
-          <div className="fixed top-0 right-0 bottom-0 w-[86vw] max-w-sm bg-white shadow-2xl z-50 flex flex-col justify-between overflow-y-auto overscroll-contain border-l border-slate-100 animate-in slide-in-from-right duration-300 touch-pan-y">
-            {/* Drawer Header */}
-            <div className="p-5 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white">
-              <div className="flex items-center justify-between mb-4">
-                <Badge className="bg-primary/10 text-primary border-0 font-extrabold text-[11px] px-2.5 py-1">
-                  ✨ वेंडर मेनू (Vendor Menu)
+          <div className="fixed top-0 right-0 bottom-0 w-[84vw] max-w-xs bg-white shadow-2xl z-50 flex flex-col justify-between overflow-y-auto overscroll-contain border-l border-slate-100 animate-in slide-in-from-right duration-300 touch-pan-y">
+            {/* Drawer Header (Compact) */}
+            <div className="p-3.5 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white">
+              <div className="flex items-center justify-between mb-2">
+                <Badge className="bg-primary/10 text-primary border-0 font-extrabold text-[10px] px-2 py-0.5">
+                  ✨ वेंडर मेनू (Menu)
                 </Badge>
                 <button
                   onClick={() => setIsMenuOpen(false)}
-                  className="h-9 w-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-all"
+                  className="h-7 w-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-all"
                   aria-label="Close menu"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <div className="flex items-center gap-3.5">
-                <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-xl flex items-center justify-center shadow-lg shadow-primary/25 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary/20 shrink-0">
                   VD
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-base text-slate-900 leading-tight">
+                  <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
                     {session?.user?.name || 'Vinay Dobre'}
                   </h3>
-                  <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                  <p className="text-[11px] font-semibold text-slate-500">
                     🚖 {driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}
                   </p>
-                  <p className="text-[11px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    किराया: ₹{dailyRent}/दिन • एक्टिव
+                  <p className="text-[10px] font-bold text-emerald-600 mt-0.5 flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    दैनिक EMI: ₹465/दिन • एक्टिव
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Menu Items */}
-            <div className="p-4 space-y-1.5 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
-              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest px-3 mb-2">
-                मेनू विकल्प (Navigation)
-              </p>
+            {/* Menu Items (Compact) */}
+            <div className="p-2 space-y-1 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
               {menuItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
@@ -2002,30 +2344,30 @@ export default function DriverPage() {
                       setIsMenuOpen(false);
                     }}
                     className={cn(
-                      "w-full flex items-center justify-between p-3 rounded-2xl transition-all cursor-pointer text-left group",
+                      "w-full flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer text-left group",
                       isActive
-                        ? "bg-primary text-white shadow-md shadow-primary/20"
+                        ? "bg-primary text-white shadow-xs"
                         : "hover:bg-slate-50 text-slate-800"
                     )}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
                       <div className={cn(
-                        "h-10 w-10 rounded-xl flex items-center justify-center text-lg shrink-0 transition-transform group-hover:scale-105",
+                        "h-8 w-8 rounded-lg flex items-center justify-center text-sm shrink-0",
                         isActive ? "bg-white/20 text-white" : item.color
                       )}>
                         {item.emoji}
                       </div>
                       <div>
-                        <p className={cn("text-xs font-extrabold", isActive ? "text-white" : "text-slate-900")}>
+                        <p className={cn("text-xs font-bold leading-tight", isActive ? "text-white" : "text-slate-900")}>
                           {item.label}
                         </p>
-                        <p className={cn("text-[10px] font-medium", isActive ? "text-white/80" : "text-slate-400")}>
+                        <p className={cn("text-[9px] font-medium leading-tight", isActive ? "text-white/80" : "text-slate-400")}>
                           {item.desc}
                         </p>
                       </div>
                     </div>
                     {item.badge && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-extrabold shrink-0">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500 text-white font-bold shrink-0">
                         {item.badge}
                       </span>
                     )}
@@ -2034,22 +2376,54 @@ export default function DriverPage() {
               })}
             </div>
 
-            {/* Drawer Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50/60 space-y-2">
+            {/* Drawer Footer (Ultra-Compact) */}
+            <div className="p-2.5 border-t border-slate-100 bg-slate-50/80 space-y-1.5 shrink-0">
+              {/* Inline Font Size Resizer */}
+              <div className="flex items-center justify-between bg-white rounded-lg px-2.5 py-1 border border-slate-200 shadow-2xs text-xs">
+                <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                  <Type className="w-3 h-3 text-primary" /> फ़ॉन्ट: <span className="font-mono font-black text-primary">{fontScale}%</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => adjustFontScale(-5)}
+                    disabled={fontScale <= 85}
+                    className="h-6 w-6 rounded text-xs hover:bg-slate-100 cursor-pointer p-0"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </Button>
+                  <button
+                    onClick={resetFontScale}
+                    className="px-1 text-[10px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    110%
+                  </button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => adjustFontScale(5)}
+                    disabled={fontScale >= 135}
+                    className="h-6 w-6 rounded text-xs hover:bg-slate-100 cursor-pointer p-0"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Compact Logout Button */}
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   setIsMenuOpen(false);
                   setShowLogoutConfirm(true);
                 }}
-                className="w-full h-11 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 text-xs font-bold gap-2 cursor-pointer"
+                className="w-full h-8 rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 text-xs font-bold gap-1.5 cursor-pointer py-0"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
                 <span>लॉगआउट करें (Sign Out)</span>
               </Button>
-              <p className="text-[10px] text-center text-slate-400 font-medium">
-                SmartTracker Fleet ERP • Driver v2.4
-              </p>
             </div>
           </div>
         </div>
@@ -2080,341 +2454,79 @@ export default function DriverPage() {
           {activeTab === 'creditCard' && creditCardView}
         </div>
 
+
+
         {activeTab === 'loan' && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12 w-full">
-                {driverData?.loan && (
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Loan Amount</p>
-                                <p className="text-xl md:text-2xl font-black text-slate-900">₹{(driverData.loan.loanAmount || 0).toLocaleString()}</p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">First EMI Date</p>
-                                <p className="text-xl font-black text-slate-900">{driverData.loan.firstEmiDate ? format(new Date(driverData.loan.firstEmiDate), 'dd/MM/yyyy') : 'N/A'}</p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Tenure</p>
-                                <p className="text-xl font-black text-slate-900">{driverData.loan.totalEmi || 36} Months</p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1 relative overflow-hidden">
-                                <div className="absolute -right-4 -bottom-4 w-16 h-16 bg-emerald-500/10 rounded-full blur-xl" />
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Paid Till</p>
-                                {(() => {
-                                    const paidEmis = (driverData.loan.schedule || []).filter((e: any) => e.status === 'paid');
-                                    const lastPaidEmi = paidEmis.length > 0 ? paidEmis[paidEmis.length - 1] : null;
-                                    return (
-                                        <>
-                                            <p className="text-xl md:text-2xl font-black text-emerald-600">
-                                                {lastPaidEmi ? format(new Date(lastPaidEmi.dueDate), 'dd/MM/yyyy') : 'N/A'}
-                                            </p>
-                                            <p className="text-[9px] font-bold text-slate-400 uppercase mt-1">
-                                                Total Paid: ₹{(driverData.loan.totalPaid || 0).toLocaleString()}
-                                            </p>
-                                        </>
-                                    );
-                                })()}
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Total Repayment</p>
-                                <p className="text-xl md:text-2xl font-black text-slate-900">₹{(driverData.loan.totalRepaymentAmount || 0).toLocaleString()}</p>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase mt-1">
-                                    Remaining: ₹{(driverData.loan.remainingBalance || 0).toLocaleString()}
-                                </p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">ROI (Per Annum)</p>
-                                <p className="text-xl font-black text-slate-900">{driverData.loan.roi || 18}%</p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Processing Fee</p>
-                                <p className="text-xl font-black text-slate-900">{driverData.loan.processingFeePercent || 1}%</p>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase mt-1">
-                                    ₹{(driverData.loan.processingFee || 0).toLocaleString()}
-                                </p>
-                            </div>
-                            <div className="bg-white p-6 rounded-[30px] shadow-xl border border-slate-50 flex flex-col gap-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Foreclosure</p>
-                                <p className="text-[12px] leading-tight font-black text-slate-900 mt-1">3% + 18% GST<br/><span className="text-[10px] text-slate-400 font-bold">On remaining balance</span></p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-                
-                <div className="bg-slate-900 text-white p-10 rounded-[40px] shadow-2xl relative overflow-hidden flex flex-col gap-6">
-                    <div className="relative z-10 flex items-center justify-between">
-                        <div>
-                            <h2 className="text-3xl font-black tracking-tight">Financial Ledger</h2>
-                            <p className="text-white/40 font-bold uppercase tracking-widest text-[10px] mt-2">Personal Transaction & Settlement Log</p>
-                        </div>
-                        <Button onClick={() => setShowSyncLog(true)} className="bg-primary text-white h-12 w-12 rounded-2xl flex items-center justify-center shadow-lg"><TrendingUp className="h-6 w-6" /></Button>
-                    </div>
-                    
-                    {/* Sub-Tabs for Ledger */}
-                    <div className="flex bg-white/5 p-1 rounded-2xl border border-white/10 relative z-10">
-                        <button 
-                            onClick={() => setLedgerTab('daily')} 
-                            className={cn(
-                                "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
-                                ledgerTab === 'daily' ? "bg-white text-slate-900 shadow-xl" : "text-white/40 hover:text-white"
-                            )}
-                        >
-                            Daily Settlement
-                        </button>
-                        <button 
-                            onClick={() => setLedgerTab('monthly')} 
-                            className={cn(
-                                "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
-                                ledgerTab === 'monthly' ? "bg-white text-slate-900 shadow-xl" : "text-white/40 hover:text-white"
-                            )}
-                        >
-                            Monthly EMI
-                        </button>
-                    </div>
+          <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300 pb-12 w-full">
+            {/* 1. Header Card */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-xl shrink-0">
+                  💳
                 </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+                      गाड़ी लोन व EMI विवरण (Loan Tracker)
+                    </h2>
+                    <Badge className="bg-slate-100 text-slate-600 border-0 text-[10px] font-bold">
+                      खाली (Currently Empty)
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                    मास्टर एडमिन द्वारा गाड़ी लोन, ब्याज दर व मासिक EMI किस्त का विवरण जल्द ही अपडेट किया जाएगा।
+                  </p>
+                </div>
+              </div>
 
-                {ledgerTab === 'daily' ? (
-                    dailySettlementView
-                ) : (
-                    <div className="bg-white rounded-[40px] shadow-xl border border-slate-50 overflow-hidden">
-                        <div className="p-0 overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead className="bg-slate-50">
-                                    <tr className="border-b">
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">Month</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">Due Date</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">EMI Amount</th>
-                                        <th className="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-50">
-                                    {driverData?.loan?.schedule?.length > 0 ? driverData.loan.schedule.map((emi: any, i: number) => {
-                                        return (
-                                            <tr key={i} className="group hover:bg-slate-50/50">
-                                                <td className="px-8 py-5 font-black text-slate-900 text-sm">{format(new Date(emi.dueDate), 'MMMM yyyy')}</td>
-                                                <td className="px-8 py-5 font-bold text-slate-400 text-xs">{format(new Date(emi.dueDate), 'do')} of Month</td>
-                                                <td className="px-8 py-5">
-                                                    <span className="text-lg font-black text-slate-900">₹{(emi.amount || 0).toLocaleString()}</span>
-                                                    {emi.status === 'partial' && <span className="text-[10px] block text-slate-400">Paid: ₹{(emi.amountPaid || 0).toLocaleString()}</span>}
-                                                </td>
-                                                <td className="px-8 py-5 text-right">
-                                                    {emi.status === 'pending' ? (
-                                                        <Badge className="bg-amber-100 text-amber-700 border-0 font-black px-4 py-1">UPCOMING</Badge>
-                                                    ) : emi.status === 'partial' ? (
-                                                        <Badge className="bg-blue-100 text-blue-700 border-0 font-black px-4 py-1">PARTIAL</Badge>
-                                                    ) : (
-                                                        <div className="flex items-center justify-end gap-2 text-emerald-500"><CheckCircle className="h-4 w-4" /><span className="text-[10px] font-black uppercase">Settled</span></div>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        )
-                                    }) : (
-                                        <tr><td colSpan={4} className="text-center py-8 text-slate-400 font-bold">No EMI schedule found.</td></tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
+              <Badge className="bg-violet-100 text-violet-800 border-0 text-xs font-black px-3 py-1 self-start sm:self-auto">
+                मासिक EMI: ₹13,950
+              </Badge>
             </div>
-        )}
 
-
-
-        {activeTab === 'loan' && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12 w-full">
-                {driverData?.loan ? (
-                    <>
-                        <Card className="rounded-[40px] bg-slate-900 text-white overflow-hidden shadow-2xl border-0">
-                            <CardHeader className="p-10 border-b border-white/5 relative">
-                                <History className="absolute -right-8 -bottom-8 h-48 w-48 opacity-10" />
-                                <div className="relative z-10 flex items-center justify-between">
-                                    <div>
-                                        <CardTitle className="text-3xl font-black tracking-tight">Personal Loan Tracker</CardTitle>
-                                        <Badge className="bg-primary text-white border-0 mt-2 px-4 py-1 rounded-lg uppercase text-[10px] font-black">Active Schedule</Badge>
-                                    </div>
-                                    <div className="h-16 w-16 bg-white/10 rounded-3xl flex items-center justify-center"><Landmark className="h-8 w-8 text-white" /></div>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="p-10 space-y-10">
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-end">
-                                        <p className="text-white/40 text-[10px] font-black uppercase tracking-widest text-emerald-400">Master Portfolio Status</p>
-                                        <p className="text-2xl font-black text-primary">
-                                            {(() => {
-                                                const total = Number(driverData.masterLoanTotal) || 1
-                                                const paid = Number(driverData.masterLoanPaid) || 0
-                                                return Math.min(100, Math.max(0, Math.round((paid / total) * 100)))
-                                            })()}%
-                                        </p>
-                                    </div>
-                                    <div className="w-full bg-white/10 h-4 rounded-full overflow-hidden">
-                                        <div 
-                                            className="bg-primary h-full rounded-full transition-all duration-1000" 
-                                            style={{ 
-                                                width: `${(() => {
-                                                    const total = Number(driverData.masterLoanTotal) || 1
-                                                    const paid = Number(driverData.masterLoanPaid) || 0
-                                                    return Math.min(100, Math.max(0, Math.round((paid / total) * 100)))
-                                                })()}%` 
-                                            }} 
-                                        />
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-2 gap-10">
-                                    <div className="space-y-1">
-                                        <p className="text-white/40 text-[10px] font-black uppercase tracking-widest">Total Paid</p>
-                                        <p className="text-4xl font-black text-emerald-400">
-                                            ₹{(driverData.masterLoanPaid || 0).toLocaleString('en-IN')}
-                                        </p>
-                                    </div>
-                                    <div className="space-y-1 text-right">
-                                        <p className="text-white/40 text-[10px] font-black uppercase tracking-widest">Total Remaining</p>
-                                        <p className="text-4xl font-black text-rose-400">
-                                            ₹{(driverData.masterLoanRemaining || 0).toLocaleString('en-IN')}
-                                        </p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Individual Loan Accounts List */}
-                        <div className="space-y-4">
-                            <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest pl-4">Active Loan Accounts ({driverData.loans?.length || 1})</h4>
-                            {(driverData.loans || [driverData.loan]).map((loan: any, idx: number) => (
-                                <Card key={loan._id || idx} className="rounded-3xl border-2 border-slate-50 overflow-hidden bg-white hover:border-primary/20 transition-all group">
-                                    <div className="p-6 flex items-center justify-between">
-                                        <div className="flex items-center gap-4">
-                                            <div className="h-12 w-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center font-black">
-                                                #{idx + 1}
-                                            </div>
-                                            <div>
-                                                <h5 className="font-black text-slate-900">{loan.loanProvider || 'Individual Loan Account'}</h5>
-                                                <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">{loan.agreementNumber || 'NA'}</p>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-6">
-                                            <div className="text-right hidden sm:block">
-                                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Amount</p>
-                                                <p className="font-black text-slate-900">₹{(loan.loanAmount || 0).toLocaleString('en-IN')}</p>
-                                            </div>
-                                            <Button 
-                                                variant="ghost" 
-                                                size="icon" 
-                                                onClick={() => { setSelectedLoan(loan); setShowLoanDetail(true); }}
-                                                className="h-12 w-12 rounded-2xl bg-slate-50 text-slate-400 group-hover:bg-primary group-hover:text-white transition-all shadow-inner"
-                                            >
-                                                <Eye className="h-5 w-5" />
-                                            </Button>
-                                        </div>
-                                    </div>
-                                </Card>
-                            ))}
-                        </div>
-                        {/* Additional Information Cards */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <Card className="rounded-[32px] p-8 border-0 shadow-xl bg-white space-y-6">
-                                <div className="flex items-center gap-3"><div className="h-10 w-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400"><History className="h-5 w-5" /></div><h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Next Milestone</h4></div>
-                                <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 flex items-center justify-between">
-                                    <div><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Next EMI Due</p><p className="text-xl font-black text-slate-900">10th {format(new Date(), 'MMMM')}</p></div>
-                                    <Badge className="bg-amber-100 text-amber-700 border-0 font-black">UPCOMING</Badge>
-                                </div>
-                                <p className="text-[10px] text-slate-400 font-medium text-center leading-relaxed">EMI payments are automatically reconciled via the Fixed Payment Ledger on the 10th of every month.</p>
-                            </Card>
-                            <Card className="rounded-[32px] p-8 border-0 shadow-xl bg-white space-y-6">
-                                <div className="flex items-center gap-3"><div className="h-10 w-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400"><Calculator className="h-5 w-5" /></div><h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Foreclosure Projection</h4></div>
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center bg-rose-50 p-4 rounded-2xl">
-                                        <span className="text-xs font-bold text-rose-900 uppercase">Settlement Cost</span>
-                                        <span className="text-lg font-black text-rose-600">₹{(driverData.masterLoanRemaining || 0).toLocaleString('en-IN')}</span>
-                                    </div>
-                                    <p className="text-[10px] text-slate-400 font-medium text-center leading-relaxed">Contact management for early settlement options and foreclosure charges.</p>
-                                </div>
-                            </Card>
-                        </div>
-
-                        {/* Loan Detail Sheet for Driver */}
-                        {showLoanDetail && (
-                          <Sheet open={showLoanDetail} onOpenChange={setShowLoanDetail}>
-                              <SheetContent side="right" className="sm:max-w-2xl border-l bg-slate-50 shadow-2xl overflow-y-auto p-0 rounded-l-[40px] z-[100]">
-                                  {selectedLoan && (
-                                      <div className="relative">
-                                          {/* Sticky Header */}
-                                          <div className="sticky top-0 bg-white/80 backdrop-blur-xl z-20 p-8 border-b flex items-center justify-between">
-                                              <div>
-                                                  <h2 className="text-2xl font-black text-slate-900">Loan Portfolio Detail</h2>
-                                                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Agreement #{selectedLoan.agreementNumber}</p>
-                                              </div>
-                                              <Button variant="ghost" size="icon" onClick={() => setShowLoanDetail(false)} className="rounded-2xl bg-black/5 hover:bg-black/10">
-                                                  <X className="h-5 w-5" />
-                                              </Button>
-                                          </div>
-
-                                          <div className="p-8 space-y-8">
-                                              {/* Summary Banner */}
-                                              <div className="bg-slate-900 rounded-[32px] p-8 text-white relative overflow-hidden">
-                                                  <Landmark className="absolute -right-8 -bottom-8 h-48 w-48 opacity-10" />
-                                                  <div className="relative z-10 space-y-6">
-                                                      <div className="flex justify-between">
-                                                          <div><p className="text-white/40 text-[9px] font-black uppercase tracking-widest">Lender Agency</p><p className="text-lg font-black">{selectedLoan.loanProvider || 'Authorized Partner'}</p></div>
-                                                          <Badge className="bg-primary/20 text-primary border-primary/20 h-fit rounded-lg">ACTIVE</Badge>
-                                                      </div>
-                                                      <div className="grid grid-cols-2 gap-8">
-                                                          <div><p className="text-white/40 text-[9px] font-black uppercase tracking-widest">Loan Principal</p><p className="text-3xl font-black">₹{(selectedLoan.loanAmount || 0).toLocaleString('en-IN')}</p></div>
-                                                          <div className="text-right"><p className="text-white/40 text-[9px] font-black uppercase tracking-widest">Current Balance</p><p className="text-3xl font-black text-rose-400">₹{(selectedLoan.remainingBalance || 0).toLocaleString('en-IN')}</p></div>
-                                                      </div>
-                                                  </div>
-                                              </div>
-
-                                              {/* EMI Details Card */}
-                                              <div className="grid grid-cols-2 gap-6">
-                                                  <div className="bg-white p-6 rounded-[28px] border shadow-sm space-y-3">
-                                                      <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center"><CreditCard className="h-5 w-5" /></div>
-                                                      <div><p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Monthly EMI</p><p className="text-xl font-black text-slate-900">₹{(selectedLoan.monthlyEmi || 0).toLocaleString('en-IN')}</p></div>
-                                                  </div>
-                                                  <div className="bg-white p-6 rounded-[28px] border shadow-sm space-y-3">
-                                                      <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center"><Calendar className="h-5 w-5" /></div>
-                                                      <div><p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Demand Day</p><p className="text-xl font-black text-slate-900">10th / Month</p></div>
-                                                  </div>
-                                              </div>
-
-                                              {/* Milestone Comparison */}
-                                              <div className="bg-white rounded-[32px] p-8 border shadow-sm space-y-6">
-                                                  <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Repayment Milestone</h4>
-                                                  <div className="relative h-2 w-full bg-slate-50 rounded-full overflow-hidden">
-                                                      <div className="absolute inset-y-0 left-0 bg-primary h-full rounded-full" style={{ width: `${Math.min(100, Math.round(((selectedLoan.totalPaid || 0) / (selectedLoan.loanAmount || 1)) * 100))}%` }} />
-                                                  </div>
-                                                  <div className="grid grid-cols-2 gap-8">
-                                                      <div className="flex gap-3"><div className="h-10 w-10 bg-slate-50 rounded-xl flex items-center justify-center"><CheckCircle className="h-5 w-5 text-emerald-500" /></div><div><p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</p><p className="text-md font-black text-slate-900">₹{(selectedLoan.totalPaid || 0).toLocaleString('en-IN')}</p></div></div>
-                                                      <div className="flex gap-3"><div className="h-10 w-10 bg-slate-50 rounded-xl flex items-center justify-center"><Info className="h-5 w-5 text-slate-300" /></div><div><p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Start Date</p><p className="text-md font-black text-slate-900">{selectedLoan.startDate ? format(new Date(selectedLoan.startDate), 'dd MMM yyyy') : 'NA'}</p></div></div>
-                                                  </div>
-                                              </div>
-
-                                              {/* Support Disclaimer */}
-                                              <div className="p-8 bg-amber-50 rounded-[32px] border border-amber-100 flex gap-4">
-                                                  <ShieldCheck className="h-6 w-6 text-amber-600 shrink-0" />
-                                                  <p className="text-xs font-semibold text-amber-900 leading-relaxed italic">
-                                                      All loan payments are verified by our structural auditing team. 
-                                                      If you notice any discrepancies in the "Remaining Balance", 
-                                                      please submit a support ticket via the Overview tab.
-                                                  </p>
-                                              </div>
-                                          </div>
-                                      </div>
-                                  )}
-                              </SheetContent>
-                          </Sheet>
-                        )}
-                    </>
-                ) : (
-                    <div className="flex flex-col items-center justify-center py-20 text-center gap-4">
-                        <div className="h-24 w-24 bg-slate-100 rounded-full flex items-center justify-center text-slate-300"><History className="h-12 w-12" /></div>
-                        <div><h3 className="text-xl font-bold text-slate-900">No active loans found</h3><p className="text-slate-400 text-sm max-w-[250px] mx-auto">There are currently no structural loans assigned to your profile.</p></div>
-                    </div>
-                )}
+            {/* 2. Empty State Notice Card */}
+            <div className="bg-slate-50 dark:bg-slate-900/60 p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-2">
+              <div className="text-3xl">🏦</div>
+              <p className="font-black text-slate-800 dark:text-slate-200 text-sm">
+                वर्तमान में कोई लोन खाता लिंक नहीं है (No Active Loan Linked)
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                गाड़ी लोन खाता संख्या, फाइनेंस बैंक, ब्याज दर व मासिक ईएमआई का आधिकारिक विवरण मास्टर एडमिन द्वारा डेटाबेस में अपडेट किया जाएगा।
+              </p>
             </div>
+
+            {/* 3. Car Fixed Monthly & Daily EMI Reference Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase text-slate-400">मासिक कार EMI</p>
+                <p className="text-base font-black text-slate-900 font-mono mt-0.5">₹13,950</p>
+                <span className="text-[10px] text-blue-600 font-semibold block mt-0.5">1 तारीख को देय</span>
+              </div>
+
+              <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase text-slate-400">दैनिक EMI भार</p>
+                <p className="text-base font-black text-blue-600 font-mono mt-0.5">₹465 / दिन</p>
+                <span className="text-[10px] text-slate-400 font-semibold block mt-0.5">30 दिनों का औसत</span>
+              </div>
+
+              <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase text-slate-400">सर्विस मेंटेनेंस</p>
+                <p className="text-base font-black text-amber-700 font-mono mt-0.5">₹1,500 <span className="text-[10px] font-normal text-slate-400">/माह</span></p>
+                <span className="text-[10px] text-amber-600 font-semibold block mt-0.5">₹50 / दिन</span>
+              </div>
+
+              <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase text-slate-400">वार्षिक बीमा</p>
+                <p className="text-base font-black text-purple-700 font-mono mt-0.5">₹2,000 <span className="text-[10px] font-normal text-slate-400">/माह</span></p>
+                <span className="text-[10px] text-purple-600 font-semibold block mt-0.5">₹70 / दिन (₹24,000/वर्ष)</span>
+              </div>
+            </div>
+
+            {/* 4. Embedded Daily Settlement & Rent Ledger */}
+            <div className="pt-2">
+              {dailySettlementView}
+            </div>
+          </div>
         )}
 
         {activeTab === 'vehicle' && (
@@ -2563,15 +2675,44 @@ export default function DriverPage() {
       {/* Add Vehicle Service Record Modal */}
       {showAddServiceModal && (
         <Dialog open={showAddServiceModal} onOpenChange={setShowAddServiceModal}>
-          <DialogContent className="rounded-2xl max-w-lg p-5 sm:p-6 bg-white z-[100]">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <span>🛠️</span> नई सर्विस दर्ज करें (Log Vehicle Service)
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 font-medium">
-                गाड़ी की सर्विसिंग तारीख, मीटर रीडिंग और किए गए काम का विवरण दर्ज करें।
-              </DialogDescription>
-            </DialogHeader>
+          <DialogContent 
+            showCloseButton={false}
+            className="rounded-2xl max-w-md w-[92vw] sm:w-full p-0 bg-white z-[100] max-h-[85vh] sm:max-h-[80vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 outline-none gap-0"
+          >
+            {/* Modal Header with Back on Left and Cross on Right */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowAddServiceModal(false)}
+                  className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 shrink-0 cursor-pointer"
+                  title="वापस जाएं (Back)"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <DialogHeader className="p-0 space-y-0.5 text-left min-w-0">
+                  <DialogTitle className="text-sm sm:text-base font-black text-slate-900 leading-tight flex items-center gap-1.5 truncate">
+                    <span>🛠️</span> नई सर्विस दर्ज करें
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px] text-slate-500 font-medium truncate">
+                    गाड़ी की सर्विसिंग विवरण दर्ज करें
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowAddServiceModal(false)}
+                className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0 cursor-pointer"
+                title="बंद करें (Close)"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
 
             <form onSubmit={(e) => {
               e.preventDefault();
@@ -2601,95 +2742,251 @@ export default function DriverPage() {
                 cost: '',
                 notes: ''
               });
-            }} className="space-y-3.5 mt-2">
-              <div className="grid grid-cols-2 gap-3">
+            }} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 overscroll-contain">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">सर्विस की तारीख</Label>
+                    <Input 
+                      type="date" 
+                      required 
+                      value={newServiceForm.date} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, date: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">मीटर रीडिंग (KM)</Label>
+                    <Input 
+                      type="number" 
+                      required 
+                      placeholder="उदा: 70000" 
+                      value={newServiceForm.serviceKm} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, serviceKm: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">सर्विस की तारीख</Label>
-                  <Input 
-                    type="date" 
-                    required 
-                    value={newServiceForm.date} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, date: e.target.value })} 
-                    className="h-10 rounded-lg text-xs"
+                  <Label className="text-[11px] font-bold text-slate-700">क्या-क्या काम हुआ (Work Done Details)</Label>
+                  <textarea 
+                    required
+                    rows={2}
+                    placeholder="उदा: इंजन ऑइल चेंज, ऑइल फ़िल्टर, कूलेंट टॉप-अप, ब्रेक पैड चेक..."
+                    value={newServiceForm.workDone}
+                    onChange={e => setNewServiceForm({ ...newServiceForm, workDone: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-900 focus:border-primary outline-none"
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">मीटर रीडिंग (KM)</Label>
-                  <Input 
-                    type="number" 
-                    required 
-                    placeholder="उदा: 70000" 
-                    value={newServiceForm.serviceKm} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, serviceKm: e.target.value })} 
-                    className="h-10 rounded-lg text-xs"
-                  />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">सर्विस स्टेशन का नाम</Label>
+                    <Input 
+                      placeholder="उदा: राधा मोटर्स, मारुति सर्विस" 
+                      value={newServiceForm.serviceStationName} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, serviceStationName: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">स्टेशन का फ़ोन नंबर</Label>
+                    <Input 
+                      placeholder="उदा: +91 98260 12345" 
+                      value={newServiceForm.serviceStationPhone} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, serviceStationPhone: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">अगली सर्विस KM</Label>
+                    <Input 
+                      type="number" 
+                      placeholder="उदा: 80000" 
+                      value={newServiceForm.nextServiceKm} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, nextServiceKm: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">कुल बिल राशि (₹)</Label>
+                    <Input 
+                      type="number" 
+                      placeholder="उदा: 3450" 
+                      value={newServiceForm.cost} 
+                      onChange={e => setNewServiceForm({ ...newServiceForm, cost: e.target.value })} 
+                      className="h-10 rounded-lg text-xs font-bold"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700">क्या-क्या काम हुआ (Work Done Details)</Label>
-                <textarea 
-                  required
-                  rows={2}
-                  placeholder="उदा: इंजन ऑइल चेंज, ऑइल फ़िल्टर, कूलेंट टॉप-अप, ब्रेक पैड चेक..."
-                  value={newServiceForm.workDone}
-                  onChange={e => setNewServiceForm({ ...newServiceForm, workDone: e.target.value })}
-                  className="w-full p-2.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-900 focus:border-primary outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">सर्विस स्टेशन का नाम</Label>
-                  <Input 
-                    placeholder="उदा: राधा मोटर्स, मारुति सर्विस" 
-                    value={newServiceForm.serviceStationName} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, serviceStationName: e.target.value })} 
-                    className="h-10 rounded-lg text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">स्टेशन का फ़ोन नंबर</Label>
-                  <Input 
-                    placeholder="उदा: +91 98260 12345" 
-                    value={newServiceForm.serviceStationPhone} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, serviceStationPhone: e.target.value })} 
-                    className="h-10 rounded-lg text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">अगली सर्विस KM</Label>
-                  <Input 
-                    type="number" 
-                    placeholder="उदा: 80000" 
-                    value={newServiceForm.nextServiceKm} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, nextServiceKm: e.target.value })} 
-                    className="h-10 rounded-lg text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">कुल बिल राशि (₹)</Label>
-                  <Input 
-                    type="number" 
-                    placeholder="उदा: 3450" 
-                    value={newServiceForm.cost} 
-                    onChange={e => setNewServiceForm({ ...newServiceForm, cost: e.target.value })} 
-                    className="h-10 rounded-lg text-xs font-bold"
-                  />
-                </div>
-              </div>
-
-              <DialogFooter className="pt-2 flex items-center justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setShowAddServiceModal(false)} className="h-10 rounded-lg text-xs">
+              {/* Fixed Bottom Footer */}
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setShowAddServiceModal(false)} 
+                  className="h-9 rounded-lg text-xs font-bold px-4 hover:bg-slate-100 cursor-pointer"
+                >
                   रद्द करें
                 </Button>
-                <Button type="submit" className="h-10 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-5">
+                <Button 
+                  type="submit" 
+                  className="h-9 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-5 shadow-xs cursor-pointer"
+                >
                   सर्विस सुरक्षित करें
                 </Button>
-              </DialogFooter>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Edit Vehicle Service Stats Modal */}
+      {showEditServiceStatsModal && (
+        <Dialog open={showEditServiceStatsModal} onOpenChange={setShowEditServiceStatsModal}>
+          <DialogContent 
+            showCloseButton={false}
+            className="rounded-2xl max-w-md w-[92vw] sm:w-full p-0 bg-white z-[100] max-h-[85vh] sm:max-h-[80vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 outline-none gap-0"
+          >
+            {/* Header with Back on Left and Cross on Right */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowEditServiceStatsModal(false)}
+                  className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 shrink-0 cursor-pointer"
+                  title="वापस जाएं (Back)"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <DialogHeader className="p-0 space-y-0.5 text-left min-w-0">
+                  <DialogTitle className="text-sm sm:text-base font-black text-slate-900 leading-tight flex items-center gap-1.5 truncate">
+                    <span>🛠️</span> सर्विस व मीटर रीडिंग अपडेट
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px] text-slate-500 font-medium truncate">
+                    वर्तमान मीटर व पिछली सर्विस KM दर्ज करें
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowEditServiceStatsModal(false)}
+                className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0 cursor-pointer"
+                title="बंद करें (Close)"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const curr = Number(statsEditForm.currentReading) || 0;
+              const last = Number(statsEditForm.lastServiceKm) || 0;
+              const interval = Number(statsEditForm.serviceInterval) || 10000;
+              
+              setServiceStats({
+                currentReading: curr,
+                lastServiceKm: last,
+                serviceInterval: interval
+              });
+              setShowEditServiceStatsModal(false);
+            }} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 overscroll-contain">
+                <div className="space-y-1">
+                  <Label className="text-xs font-black text-slate-700 flex items-center justify-between">
+                    <span>वर्तमान मीटर रीडिंग (Current Meter KM)</span>
+                    <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded">ओडोमीटर</span>
+                  </Label>
+                  <Input 
+                    type="number" 
+                    min="0"
+                    required 
+                    placeholder="उदा: 72640" 
+                    value={statsEditForm.currentReading} 
+                    onChange={e => setStatsEditForm({ ...statsEditForm, currentReading: e.target.value })} 
+                    className="h-10 rounded-lg text-sm font-bold font-mono"
+                  />
+                  <p className="text-[10px] text-slate-400 font-medium">गाड़ी के डैशबोर्ड मीटर में वर्तमान दिख रही कुल KM संख्या।</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-black text-slate-700 flex items-center justify-between">
+                    <span>पिछली सर्विस रीडिंग (Last Service KM)</span>
+                    <span className="text-[10px] text-sky-700 font-bold bg-sky-50 px-2 py-0.5 rounded">पिछली सर्विस</span>
+                  </Label>
+                  <Input 
+                    type="number" 
+                    min="0"
+                    required 
+                    placeholder="उदा: 70000" 
+                    value={statsEditForm.lastServiceKm} 
+                    onChange={e => setStatsEditForm({ ...statsEditForm, lastServiceKm: e.target.value })} 
+                    className="h-10 rounded-lg text-sm font-bold font-mono"
+                  />
+                  <p className="text-[10px] text-slate-400 font-medium">वह मीटर रीडिंग जब पिछली बार ऑइल व सर्विसिंग कराई गई थी।</p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-black text-slate-700">सर्विस अंतराल (Service Interval KM)</Label>
+                  <Input 
+                    type="number" 
+                    min="1000"
+                    placeholder="10000" 
+                    value={statsEditForm.serviceInterval} 
+                    onChange={e => setStatsEditForm({ ...statsEditForm, serviceInterval: e.target.value })} 
+                    className="h-10 rounded-lg text-xs font-mono font-semibold"
+                  />
+                  <p className="text-[10px] text-slate-400 font-medium">डिफ़ॉल्ट हर 10,000 KM पर सर्विसिंग शेड्यूल की जाती है।</p>
+                </div>
+
+                {/* Live Preview Box */}
+                <div className="bg-gradient-to-br from-amber-50/70 to-orange-50/50 p-3 rounded-xl border border-amber-200/80 space-y-1">
+                  <p className="text-[10px] font-black uppercase text-amber-900 tracking-wider">पूर्वावलोकन (Calculated Preview):</p>
+                  <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                    <div>
+                      <span className="text-[10px] text-slate-500 font-bold block">अगली सर्विस ड्यू:</span>
+                      <strong className="text-amber-800 font-mono text-sm font-black">
+                        {(Number(statsEditForm.lastServiceKm || 0) + Number(statsEditForm.serviceInterval || 10000)).toLocaleString('en-IN')} KM
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 font-bold block">सर्विस तक बाकी:</span>
+                      <strong className="text-emerald-700 font-mono text-sm font-black">
+                        {Math.max(0, (Number(statsEditForm.lastServiceKm || 0) + Number(statsEditForm.serviceInterval || 10000)) - Number(statsEditForm.currentReading || 0)).toLocaleString('en-IN')} KM
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Fixed Bottom Footer */}
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setShowEditServiceStatsModal(false)} 
+                  className="h-9 rounded-lg text-xs font-bold px-4 hover:bg-slate-100 cursor-pointer"
+                >
+                  रद्द करें
+                </Button>
+                <Button 
+                  type="submit" 
+                  className="h-9 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-5 shadow-xs cursor-pointer"
+                >
+                  रीडिंग सुरक्षित करें
+                </Button>
+              </div>
             </form>
           </DialogContent>
         </Dialog>
@@ -2698,94 +2995,138 @@ export default function DriverPage() {
       {/* Add Credit Card Spend Modal */}
       {showAddSpendModal && (
         <Dialog open={showAddSpendModal} onOpenChange={setShowAddSpendModal}>
-          <DialogContent className="rounded-2xl max-w-lg p-5 sm:p-6 bg-white z-[100]">
-            <DialogHeader>
-              <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <span>💳</span> नया क्रेडिट कार्ड खर्च जोड़ें (Add Card Spend)
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 font-medium">
-                बिल जनरेशन 26 तारीख व भुगतान देय तिथि 11 तारीख के अनुसार खर्च दर्ज करें।
-              </DialogDescription>
-            </DialogHeader>
+          <DialogContent 
+            showCloseButton={false}
+            className="rounded-2xl max-w-md w-[92vw] sm:w-full p-0 bg-white z-[100] max-h-[85vh] sm:max-h-[80vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 outline-none gap-0"
+          >
+            {/* Modal Header with Back on Left and Cross on Right */}
+            <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowAddSpendModal(false)}
+                  className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 shrink-0 cursor-pointer"
+                  title="वापस जाएं (Back)"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <DialogHeader className="p-0 space-y-0.5 text-left min-w-0">
+                  <DialogTitle className="text-sm sm:text-base font-black text-slate-900 leading-tight flex items-center gap-1.5 truncate">
+                    <span>💳</span> नया क्रेडिट कार्ड खर्च जोड़ें
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px] text-slate-500 font-medium truncate">
+                    Jupiter CSB Bank (बिल 26 • देय 11)
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              if (!newSpendForm.amount || !newSpendForm.purpose) return;
-              const newSpend = {
-                id: 'cc-' + Date.now(),
-                date: newSpendForm.date,
-                amount: Number(newSpendForm.amount),
-                purpose: newSpendForm.purpose,
-                cardName: newSpendForm.cardName || 'HDFC Bank (••4021)'
-              };
-              setCardSpends(prev => [newSpend, ...prev]);
-              setShowAddSpendModal(false);
-              setNewSpendForm({
-                date: format(new Date(), 'yyyy-MM-dd'),
-                amount: '',
-                purpose: '',
-                cardName: 'HDFC Bank (••4021)'
-              });
-            }} className="space-y-3.5 mt-2">
-              <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowAddSpendModal(false)}
+                className="h-8 w-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0 cursor-pointer"
+                title="बंद करें (Close)"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <form 
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newSpendForm.amount || !newSpendForm.purpose) return;
+                const newSpend = {
+                  id: 'cc-' + Date.now(),
+                  date: newSpendForm.date,
+                  amount: Number(newSpendForm.amount),
+                  purpose: newSpendForm.purpose,
+                  cardName: newSpendForm.cardName || 'Jupiter CSB Bank'
+                };
+                setCardSpends(prev => [newSpend, ...prev]);
+                setShowAddSpendModal(false);
+                setNewSpendForm({
+                  date: format(new Date(), 'yyyy-MM-dd'),
+                  amount: '',
+                  purpose: '',
+                  cardName: 'Jupiter CSB Bank'
+                });
+              }} 
+              className="flex flex-col flex-1 overflow-hidden min-h-0"
+            >
+              <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 overscroll-contain">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">खर्च की तारीख</Label>
+                    <Input 
+                      type="date" 
+                      required 
+                      value={newSpendForm.date} 
+                      onChange={e => setNewSpendForm({ ...newSpendForm, date: e.target.value })} 
+                      className="h-10 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold text-slate-700">खर्च राशि (₹)</Label>
+                    <Input 
+                      type="number" 
+                      min="0"
+                      onKeyDown={(e) => { if (e.key === '-' || e.key === 'Subtract') e.preventDefault(); }}
+                      required 
+                      placeholder="उदा: 2500" 
+                      value={newSpendForm.amount} 
+                      onChange={e => setNewSpendForm({ ...newSpendForm, amount: e.target.value === '' ? '' : String(Math.max(0, Number(e.target.value) || 0)) })} 
+                      className="h-10 rounded-lg text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">खर्च की तारीख</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">मद / प्रयोजन (Purpose / Description)</Label>
                   <Input 
-                    type="date" 
-                    required 
-                    value={newSpendForm.date} 
-                    onChange={e => setNewSpendForm({ ...newSpendForm, date: e.target.value })} 
+                    required
+                    placeholder="उदा: पेट्रोल / CNG भरवाया, नया टायर, मेंटेनेंस..." 
+                    value={newSpendForm.purpose} 
+                    onChange={e => setNewSpendForm({ ...newSpendForm, purpose: e.target.value })} 
                     className="h-10 rounded-lg text-xs"
                   />
                 </div>
+
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">खर्च राशि (₹)</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">उपयोग किया गया कार्ड (Card Used)</Label>
                   <Input 
-                    type="number" 
-                    min="0"
-                    onKeyDown={(e) => { if (e.key === '-' || e.key === 'Subtract') e.preventDefault(); }}
-                    required 
-                    placeholder="उदा: 2500" 
-                    value={newSpendForm.amount} 
-                    onChange={e => setNewSpendForm({ ...newSpendForm, amount: e.target.value === '' ? '' : String(Math.max(0, Number(e.target.value) || 0)) })} 
-                    className="h-10 rounded-lg text-xs font-bold"
+                    placeholder="उदा: Jupiter CSB Bank, SBI Card..." 
+                    value={newSpendForm.cardName} 
+                    onChange={e => setNewSpendForm({ ...newSpendForm, cardName: e.target.value })} 
+                    className="h-10 rounded-lg text-xs"
                   />
+                </div>
+
+                <div className="bg-pink-50/80 p-2.5 rounded-lg border border-pink-100 text-[11px] text-pink-800 font-semibold flex items-center gap-1.5 leading-relaxed">
+                  <span className="shrink-0">💡</span> 
+                  <span>बिलिंग चक्र: हर महीने की 26 तारीख को बिल जनरेट होगा, 11 तारीख तक भुगतान देय होगा।</span>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700">मद / प्रयोजन (Purpose / Description)</Label>
-                <Input 
-                  required
-                  placeholder="उदा: पेट्रोल / CNG भरवाया, नया टायर, मेंटेनेंस..." 
-                  value={newSpendForm.purpose} 
-                  onChange={e => setNewSpendForm({ ...newSpendForm, purpose: e.target.value })} 
-                  className="h-10 rounded-lg text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[11px] font-bold text-slate-700">उपयोग किया गया कार्ड (Card Used)</Label>
-                <Input 
-                  placeholder="उदा: HDFC Bank (••4021), SBI Card..." 
-                  value={newSpendForm.cardName} 
-                  onChange={e => setNewSpendForm({ ...newSpendForm, cardName: e.target.value })} 
-                  className="h-10 rounded-lg text-xs"
-                />
-              </div>
-
-              <div className="bg-pink-50 p-2.5 rounded-lg border border-pink-100 text-[11px] text-pink-800 font-semibold flex items-center gap-1.5">
-                <span>💡</span> बिलिंग चक्र: हर महीने की 26 तारीख को बिल जनरेट होगा, 11 तारीख तक भुगतान देय होगा।
-              </div>
-
-              <DialogFooter className="pt-2 flex items-center justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setShowAddSpendModal(false)} className="h-10 rounded-lg text-xs">
+              {/* Fixed Bottom Footer */}
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setShowAddSpendModal(false)} 
+                  className="h-9 rounded-lg text-xs font-bold px-4 hover:bg-slate-100 cursor-pointer"
+                >
                   रद्द करें
                 </Button>
-                <Button type="submit" className="h-10 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs px-5">
+                <Button 
+                  type="submit" 
+                  className="h-9 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs px-5 shadow-xs cursor-pointer"
+                >
                   खर्च सुरक्षित करें
                 </Button>
-              </DialogFooter>
+              </div>
             </form>
           </DialogContent>
         </Dialog>
@@ -3290,7 +3631,7 @@ export default function DriverPage() {
 
       {showLogoutConfirm && (
         <Dialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
-          <DialogContent className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 shadow-2xl p-6 sm:p-7 max-w-sm w-full mx-auto z-[100] text-center">
+          <DialogContent className="rounded-md bg-white dark:bg-slate-900 border border-slate-200/90 shadow-2xl p-6 sm:p-7 max-w-sm w-full mx-auto z-[100] text-center">
             <DialogHeader className="flex flex-col items-center gap-3">
               <div className="h-14 w-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center shadow-inner">
                 <LogOut className="h-7 w-7" />

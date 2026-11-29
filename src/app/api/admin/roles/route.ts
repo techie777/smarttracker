@@ -124,8 +124,10 @@ export async function PUT(request: NextRequest) {
     }
 
     if (newPassword && newPassword.trim()) {
-      const hashedPassword = await bcrypt.hash(newPassword.trim(), 10)
+      const trimmedPass = newPassword.trim()
+      const hashedPassword = await bcrypt.hash(trimmedPass, 10)
       updateFields.password = hashedPassword
+      updateFields['profile.currentPassword'] = trimmedPass
     }
 
     if (role) {
@@ -161,12 +163,19 @@ export async function PUT(request: NextRequest) {
       updateFields.permissions = permissions
     }
 
-    // Determine query filter: by ObjectId or username
+    // Determine query filter: robust match by _id or username
+    const cleanUser = (username || newUsername)?.trim()?.toLowerCase()
     let query: any = {}
     if (userId) {
-      query._id = safeObjectId(userId)
-    } else if (username) {
-      query.username = username
+      const safeId = safeObjectId(userId)
+      query = {
+        $or: [
+          { _id: safeId },
+          { username: cleanUser }
+        ]
+      }
+    } else if (cleanUser) {
+      query = { username: cleanUser }
     }
 
     // Check if user exists in MongoDB, if not create/upsert
@@ -174,9 +183,10 @@ export async function PUT(request: NextRequest) {
 
     if (!existing) {
       // Create user if not existing
-      const defaultPassword = newPassword ? await bcrypt.hash(newPassword.trim(), 10) : await bcrypt.hash('smarttracker123', 10)
+      const rawPass = newPassword?.trim() || 'smarttracker123'
+      const defaultPassword = await bcrypt.hash(rawPass, 10)
       const newUserDoc = {
-        username: newUsername || username,
+        username: (newUsername || username).trim().toLowerCase(),
         password: defaultPassword,
         role: role || 'cab_vendor',
         profile: {
@@ -185,7 +195,8 @@ export async function PUT(request: NextRequest) {
           assignedVehicle: assignedVehicle || '',
           assignedVehicleReg: assignedVehicleReg || '',
           assignedAsset: assignedAsset || '',
-          status: status || 'active'
+          status: status || 'active',
+          currentPassword: rawPass
         },
         permissions: permissions || [],
         createdAt: new Date(),
@@ -252,5 +263,74 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error saving role permissions matrix:', error)
     return NextResponse.json({ error: error?.message || 'Save failed' }, { status: 500 })
+  }
+}
+
+// DELETE: Delete a vendor profile completely from MongoDB Atlas
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (session && session.user.role !== 'admin') {
+      return NextResponse.json({ error: 'Unauthorized: Master Admin only' }, { status: 403 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    let userId = searchParams.get('userId')
+    let username = searchParams.get('username')
+
+    // Also check body if not in query params
+    if (!userId && !username) {
+      try {
+        const body = await request.json()
+        userId = body.userId
+        username = body.username
+      } catch {}
+    }
+
+    if (!userId && !username) {
+      return NextResponse.json({ error: 'User identifier (userId or username) is required' }, { status: 400 })
+    }
+
+    const cleanUser = username?.trim()?.toLowerCase()
+    if (cleanUser === 'admin') {
+      return NextResponse.json({ error: 'Master Admin अकाउंट को हटाया नहीं जा सकता।' }, { status: 400 })
+    }
+
+    const client = await clientPromise
+    const db = client.db('smarttracker')
+
+    let query: any = {}
+    if (userId) {
+      const safeId = safeObjectId(userId)
+      query = {
+        $or: [
+          { _id: safeId },
+          ...(cleanUser ? [{ username: cleanUser }] : [])
+        ]
+      }
+    } else if (cleanUser) {
+      query = { username: cleanUser }
+    }
+
+    // Ensure we don't accidentally delete the master admin
+    const target = await db.collection('users').findOne(query)
+    if (!target) {
+      return NextResponse.json({ error: 'यूज़र नहीं मिला या पहले ही हटाया जा चुका है।' }, { status: 404 })
+    }
+
+    if (target.username?.toLowerCase() === 'admin' || target.role === 'admin') {
+      return NextResponse.json({ error: 'Master Admin अकाउंट को हटाया नहीं जा सकता।' }, { status: 400 })
+    }
+
+    await db.collection('users').deleteOne({ _id: target._id })
+    await SyncPulse.bump()
+
+    return NextResponse.json({
+      success: true,
+      message: `वेंडर '${target.profile?.name || target.username}' की प्रोफाइल सफलतापूर्वक हटा दी गई!`
+    })
+  } catch (error: any) {
+    console.error('Error deleting user:', error)
+    return NextResponse.json({ error: error?.message || 'Delete failed' }, { status: 500 })
   }
 }

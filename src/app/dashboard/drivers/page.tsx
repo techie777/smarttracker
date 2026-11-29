@@ -97,7 +97,7 @@ function DriversContent() {
   const fetchDrivers = useCallback(async () => {
     try {
       const data = await RiderRepository.getAll()
-      setDrivers(data.filter((user: any) => user.role === 'driver'))
+      setDrivers(data.filter((user: any) => user.role === 'driver' || user.role === 'cab_vendor'))
     } catch (error) {
       console.error('Failed to fetch riders:', error)
     } finally {
@@ -107,21 +107,6 @@ function DriversContent() {
 
   useEffect(() => {
     fetchDrivers()
-    
-    // PERMANENT CLEANUP: Purge legacy mock records that may persist in local storage
-    if (typeof window !== 'undefined') {
-      const mockDrivers = getMockRecords('drivers')
-      const legacyDrivers = mockDrivers.filter(d => 
-        (d.profile?.phone && d.profile.phone.includes('999999')) || 
-        ['aaryan', 'vinay', 'rocky', 'raju'].includes(d.username.toLowerCase())
-      )
-      
-      if (legacyDrivers.length > 0) {
-        console.log('Frontend Cleanup: Removing legacy mocks', legacyDrivers.map(d => d.username))
-        legacyDrivers.forEach(d => deleteMockRecord('drivers', d._id))
-        fetchDrivers()
-      }
-    }
 
     if (searchParams?.get('add') === 'true') {
       setShowAddDialog(true)
@@ -263,7 +248,9 @@ function DriversContent() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-on-surface tracking-tight">Fleet Drivers</h1>
-            <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/20 text-[10px] font-bold">2 Active</Badge>
+            <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/20 text-[10px] font-bold">
+              {drivers.length} Active
+            </Badge>
           </div>
           <p className="text-xs text-on-surface-variant font-medium mt-0.5">
             Vinay Dobre (Swift Dzire) · Aaryan Vernekar (Hyundai Aura)

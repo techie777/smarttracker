@@ -284,14 +284,14 @@ export default function DairyLedgerPage() {
       setIsLoading(true)
       const res = await fetch('/api/dairy')
       const data = await res.json()
-      if (data.success && Array.isArray(data.logs) && data.logs.length > 0) {
+      if (data.success && Array.isArray(data.logs)) {
         setLogs(data.logs)
       } else {
-        setLogs(INITIAL_LOGS)
+        setLogs([])
       }
     } catch (e) {
       console.error('Error loading dairy logs from MongoDB:', e)
-      setLogs(INITIAL_LOGS)
+      setLogs([])
     } finally {
       setIsLoading(false)
     }
@@ -408,8 +408,7 @@ export default function DairyLedgerPage() {
 
   // आज के आंकड़े
   const todayLog = useMemo(() => {
-    const found = logs.find(l => l.date === todayISO)
-    return found || logs[0] || INITIAL_LOGS[0]
+    return logs.find(l => l.date === todayISO) || null
   }, [logs, todayISO])
 
   const isTodayLogged = useMemo(() => {
@@ -648,16 +647,18 @@ export default function DairyLedgerPage() {
 
           <div className="my-2.5">
             <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight font-mono">
-              ₹{todayLog.grossRevenue.toLocaleString()}
+              ₹{(todayLog?.grossRevenue || 0).toLocaleString()}
             </p>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-              {todayLog.soldMilk}L बिका @ ₹{todayLog.sellingRate}/L
+              {todayLog ? `${todayLog.soldMilk}L बिका @ ₹${todayLog.sellingRate}/L` : '0L बिका @ ₹60/L'}
             </p>
           </div>
 
           <div className="bg-emerald-50 dark:bg-emerald-950/50 rounded px-2.5 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between border border-emerald-100 dark:border-emerald-900/40">
             <span>शुद्ध बचत:</span>
-            <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 font-mono">+₹{todayLog.netProfit.toLocaleString()}</span>
+            <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 font-mono">
+              {todayLog ? `+₹${todayLog.netProfit.toLocaleString()}` : '+₹0'}
+            </span>
           </div>
         </div>
 
@@ -734,7 +735,7 @@ export default function DairyLedgerPage() {
           </div>
           <div className="mt-2">
             <p className="text-2xl font-black text-rose-600 tracking-tight font-mono">
-              ₹{todayLog.totalFeedCost.toLocaleString()}
+              ₹{(todayLog?.totalFeedCost || 0).toLocaleString()}
             </p>
             <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
               हरा, सूखा व दाना
@@ -752,10 +753,10 @@ export default function DairyLedgerPage() {
           </div>
           <div className="mt-2">
             <p className="text-2xl font-black text-emerald-600 tracking-tight font-mono">
-              +₹{todayLog.netProfit.toLocaleString()}
+              +₹{(todayLog?.netProfit || 0).toLocaleString()}
             </p>
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-              आपका ₹{todayLog.partner1Share} • पार्टनर ₹{todayLog.partner2Share}
+              {todayLog ? `आपका ₹${todayLog.partner1Share} • पार्टनर ₹${todayLog.partner2Share}` : 'पार्टनरशिप 50/50'}
             </p>
           </div>
         </div>
@@ -788,7 +789,7 @@ export default function DairyLedgerPage() {
           </div>
           <div className="mt-2">
             <p className="text-2xl font-black text-emerald-600 tracking-tight font-mono">
-              ₹{todayLog.sellingRate} <span className="text-xs text-slate-400 font-bold">/L</span>
+              ₹{todayLog?.sellingRate || 60} <span className="text-xs text-slate-400 font-bold">/L</span>
             </p>
             <p className="text-[11px] font-semibold text-slate-400 mt-0.5">
               दैनिक 14-15L बिक्री
@@ -819,7 +820,7 @@ export default function DairyLedgerPage() {
           </div>
 
           <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-            {isTodayLogged 
+            {isTodayLogged && todayLog
               ? `आज का दूध: ${todayLog.soldMilk}L बिका • कमाई ₹${todayLog.grossRevenue} • बचत +₹${todayLog.netProfit}`
               : "आज का दूध उत्पादन व चारा खर्च दर्ज करें"}
           </h2>
@@ -851,7 +852,7 @@ export default function DairyLedgerPage() {
               </h3>
             </div>
             <span className="text-xs font-black text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded font-mono">
-              कुल: ₹{todayLog.totalFeedCost}
+              कुल: ₹{todayLog ? todayLog.totalFeedCost : 0}
             </span>
           </div>
 
@@ -859,28 +860,28 @@ export default function DairyLedgerPage() {
             <div className="bg-emerald-50/70 dark:bg-emerald-950/20 rounded p-2.5 border border-emerald-200/60 dark:border-emerald-800/40 space-y-0.5">
               <span className="font-bold text-emerald-900 dark:text-emerald-300 text-[11px] block">हरा चारा</span>
               <p className="text-sm font-black text-emerald-700 dark:text-emerald-400 font-mono">
-                ₹{todayLog.haraCharaMorning + todayLog.haraCharaEvening}
+                ₹{todayLog ? (todayLog.haraCharaMorning + todayLog.haraCharaEvening) : 0}
               </p>
             </div>
 
             <div className="bg-amber-50/70 dark:bg-amber-950/20 rounded p-2.5 border border-amber-200/60 dark:border-amber-800/40 space-y-0.5">
               <span className="font-bold text-amber-900 dark:text-amber-300 text-[11px] block">सूखा चारा</span>
               <p className="text-sm font-black text-amber-700 dark:text-amber-400 font-mono">
-                ₹{todayLog.sukhaCharaMorning + todayLog.sukhaCharaEvening}
+                ₹{todayLog ? (todayLog.sukhaCharaMorning + todayLog.sukhaCharaEvening) : 0}
               </p>
             </div>
 
             <div className="bg-purple-50/70 dark:bg-purple-950/20 rounded p-2.5 border border-purple-200/60 dark:border-purple-800/40 space-y-0.5">
               <span className="font-bold text-purple-900 dark:text-purple-300 text-[11px] block">दाना / खली</span>
               <p className="text-sm font-black text-purple-700 dark:text-purple-400 font-mono">
-                ₹{todayLog.danaMorning + todayLog.danaEvening}
+                ₹{todayLog ? (todayLog.danaMorning + todayLog.danaEvening) : 0}
               </p>
             </div>
           </div>
 
           <div className="bg-slate-50 dark:bg-slate-800/50 rounded px-2.5 py-1.5 text-xs flex items-center justify-between text-slate-600 dark:text-slate-400 font-semibold">
             <span>दवाई व अन्य खर्च:</span>
-            <span className="font-black text-slate-800 dark:text-white font-mono">₹{todayLog.totalMiscCost}</span>
+            <span className="font-black text-slate-800 dark:text-white font-mono">₹{todayLog ? todayLog.totalMiscCost : 0}</span>
           </div>
         </div>
 
@@ -960,96 +961,119 @@ export default function DairyLedgerPage() {
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">हटाएं</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                  
-                  {/* तारीख */}
-                  <td className="px-3 py-2.5 whitespace-nowrap font-black text-slate-900 dark:text-white text-xs">
-                    {log.date}
-                    {log.date === todayISO && (
-                      <span className="ml-1.5 text-[9px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                        आज
+            {filteredLogs.length > 0 && (
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                    
+                    {/* तारीख */}
+                    <td className="px-3 py-2.5 whitespace-nowrap font-black text-slate-900 dark:text-white text-xs">
+                      {log.date}
+                      {log.date === todayISO && (
+                        <span className="ml-1.5 text-[9px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                          आज
+                        </span>
+                      )}
+                    </td>
+
+                    {/* भैंस 1 */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span className="font-extrabold text-slate-900 dark:text-white">{log.b1Total}L</span>
+                      <span className="text-[10px] text-slate-400 block font-medium">({log.b1Morning}+{log.b1Evening})</span>
+                    </td>
+
+                    {/* भैंस 2 */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span className="font-extrabold text-slate-900 dark:text-white">{log.b2Total}L</span>
+                      <span className="text-[10px] text-slate-400 block font-medium">({log.b2Morning}+{log.b2Evening})</span>
+                    </td>
+
+                    {/* बछड़े */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap font-bold text-amber-600">
+                      {log.calfMilk}L
+                    </td>
+
+                    {/* बिका दूध */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span className="font-extrabold text-sky-800 bg-sky-50 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-200/50">
+                        {log.soldMilk}L @ ₹{log.sellingRate}
                       </span>
-                    )}
-                  </td>
+                    </td>
 
-                  {/* भैंस 1 */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap">
-                    <span className="font-extrabold text-slate-900 dark:text-white">{log.b1Total}L</span>
-                    <span className="text-[10px] text-slate-400 block font-medium">({log.b1Morning}+{log.b1Evening})</span>
-                  </td>
+                    {/* कुल कमाई */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap font-black text-emerald-600 font-mono text-xs">
+                      ₹{log.grossRevenue.toLocaleString()}
+                    </td>
 
-                  {/* भैंस 2 */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap">
-                    <span className="font-extrabold text-slate-900 dark:text-white">{log.b2Total}L</span>
-                    <span className="text-[10px] text-slate-400 block font-medium">({log.b2Morning}+{log.b2Evening})</span>
-                  </td>
+                    {/* चारा खर्च */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap font-extrabold text-rose-600 font-mono text-xs">
+                      ₹{log.totalFeedCost}
+                    </td>
 
-                  {/* बछड़े */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap font-bold text-amber-600">
-                    {log.calfMilk}L
-                  </td>
+                    {/* कुल खर्च */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap font-extrabold text-rose-700 font-mono text-xs">
+                      ₹{log.totalDailyCost}
+                    </td>
 
-                  {/* बिका दूध */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap">
-                    <span className="font-extrabold text-sky-800 bg-sky-50 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-200/50">
-                      {log.soldMilk}L @ ₹{log.sellingRate}
-                    </span>
-                  </td>
+                    {/* शुद्ध बचत */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <Badge className="bg-emerald-500/15 text-emerald-700 border-0 font-black font-mono text-xs rounded">
+                        +₹{log.netProfit.toLocaleString()}
+                      </Badge>
+                    </td>
 
-                  {/* कुल कमाई */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap font-black text-emerald-600 font-mono text-xs">
-                    ₹{log.grossRevenue.toLocaleString()}
-                  </td>
+                    {/* 50/50 बंटवारा */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span className="font-black text-primary font-mono">₹{log.partner1Share}</span>
+                      <span className="text-slate-300 text-[10px]"> / </span>
+                      <span className="font-black text-amber-600 font-mono">₹{log.partner2Share}</span>
+                    </td>
 
-                  {/* चारा खर्च */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap font-extrabold text-rose-600 font-mono text-xs">
-                    ₹{log.totalFeedCost}
-                  </td>
+                    {/* दर्जकर्ता */}
+                    <td className="px-2.5 py-2.5 whitespace-nowrap text-slate-500 text-xs font-medium">
+                      {log.loggedBy}
+                    </td>
 
-                  {/* कुल खर्च */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap font-extrabold text-rose-700 font-mono text-xs">
-                    ₹{log.totalDailyCost}
-                  </td>
+                    {/* एक्शन */}
+                    <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteLog(log.id)}
+                        className="h-7 w-7 p-0 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        title="हटाएं"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </td>
 
-                  {/* शुद्ध बचत */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap">
-                    <Badge className="bg-emerald-500/15 text-emerald-700 border-0 font-black font-mono text-xs rounded">
-                      +₹{log.netProfit.toLocaleString()}
-                    </Badge>
-                  </td>
-
-                  {/* 50/50 बंटवारा */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap">
-                    <span className="font-black text-primary font-mono">₹{log.partner1Share}</span>
-                    <span className="text-slate-300 text-[10px]"> / </span>
-                    <span className="font-black text-amber-600 font-mono">₹{log.partner2Share}</span>
-                  </td>
-
-                  {/* दर्जकर्ता */}
-                  <td className="px-2.5 py-2.5 whitespace-nowrap text-slate-500 text-xs font-medium">
-                    {log.loggedBy}
-                  </td>
-
-                  {/* एक्शन */}
-                  <td className="px-3 py-2.5 whitespace-nowrap text-right">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDeleteLog(log.id)}
-                      className="h-7 w-7 p-0 rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                      title="हटाएं"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </td>
-
-                </tr>
-              ))}
-            </tbody>
+                  </tr>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
+
+        {filteredLogs.length === 0 && (
+          <div className="text-center py-12 px-4 bg-slate-50/50 dark:bg-slate-900/40 rounded-md border border-dashed border-slate-200 dark:border-slate-800 m-4">
+            <div className="text-4xl mb-2.5">🥛</div>
+            <p className="font-black text-slate-800 dark:text-white text-sm">
+              कोई दूध या खर्च रिकॉर्ड उपलब्ध नहीं है (No Data Available)
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+              डेयरी पोर्टल लाइव है। वेंडर द्वारा रोज़ाना दूध उत्पादन व चारा खर्च दर्ज करने के बाद यहाँ पूरा बहीखाता व 50/50 लाभ दिखेगा।
+            </p>
+            <div className="mt-4">
+              <Button
+                onClick={() => setShowLogModal(true)}
+                className="h-9 px-4 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ आज का पहला हिसाब दर्ज करें</span>
+              </Button>
+            </div>
+          </div>
+        )}
 
       </div>
 

@@ -487,10 +487,16 @@ export default function MonthlyHomeExpensesPage() {
         </div>
 
         {monthExpenses.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-xs font-bold text-slate-400">कोई प्रविष्टि नहीं है</p>
-            <Button onClick={openNewEntryFullPage} className="mt-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-8 px-3">
-              <Plus className="w-3.5 h-3.5 mr-1" /> जोड़ें
+          <div className="py-12 px-4 text-center">
+            <div className="text-4xl mb-2.5">🏠</div>
+            <p className="text-sm font-black text-slate-800 dark:text-white">
+              कोई घरेलू खर्च रिकॉर्ड उपलब्ध नहीं है (No Data Available)
+            </p>
+            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+              इस महीने का राशन, सब्जी, बिजली बिल, गैस सिलेंडर या दूध का खर्च दर्ज करें।
+            </p>
+            <Button onClick={openNewEntryFullPage} className="mt-4 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 cursor-pointer gap-1.5 shadow-xs">
+              <Plus className="w-4 h-4" /> + नया घरेलू खर्च दर्ज करें
             </Button>
           </div>
         ) : (

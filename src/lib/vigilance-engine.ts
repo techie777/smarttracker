@@ -27,8 +27,10 @@ export class VigilanceEngine {
     const now = new Date()
     const thirtyDaysFromNow = new Date(now.getTime() + (30 * 24 * 60 * 60 * 1000))
 
-    // 1. Scan for Arrears (Finances)
-    const riders = await db.collection('users').find({ role: 'driver' }).toArray()
+    // 1. Scan for Arrears (Finances) - Only trigger if real earnings activity exists
+    const riders = await db.collection('users').find({
+      $or: [{ role: 'driver' }, { role: 'cab_vendor' }]
+    }).toArray()
     const earnings = await db.collection('earnings').find({}).toArray()
     const vehicles = await db.collection('vehicles').find({}).toArray()
 
@@ -36,19 +38,22 @@ export class VigilanceEngine {
       const riderVehicle = vehicles.find(v => v.driverId?.toString() === rider._id.toString())
       const riderEarnings = earnings.filter(e => e.driverId?.toString() === rider._id.toString())
       
-      const reconciliation = reconcileFleetFinances(rider.profile, riderVehicle, riderEarnings)
-      
-      if (reconciliation && (reconciliation.mainBalance || 0) < -5000) {
-        notifications.push({
-          type: 'arrears',
-          priority: (reconciliation.mainBalance || 0) < -15000 ? 'high' : 'medium',
-          title: `Arrears Alert: ${rider.profile?.name || rider.username}`,
-          message: `Rider is in deficit by ${Math.abs(reconciliation.mainBalance || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}.`,
-          targetId: rider._id.toString(),
-          targetType: 'rider',
-          isRead: false,
-          createdAt: new Date()
-        })
+      // Only check arrears if the driver has actual logged activity
+      if (riderEarnings.length > 0) {
+        const reconciliation = reconcileFleetFinances(rider.profile, riderVehicle, riderEarnings)
+        
+        if (reconciliation && (reconciliation.mainBalance || 0) < -5000) {
+          notifications.push({
+            type: 'arrears',
+            priority: (reconciliation.mainBalance || 0) < -15000 ? 'high' : 'medium',
+            title: `Arrears Alert: ${rider.profile?.name || rider.username}`,
+            message: `Rider is in deficit by ${Math.abs(reconciliation.mainBalance || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR' })}.`,
+            targetId: rider._id.toString(),
+            targetType: 'rider',
+            isRead: false,
+            createdAt: new Date()
+          })
+        }
       }
     }
 

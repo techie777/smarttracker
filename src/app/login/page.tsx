@@ -41,9 +41,7 @@ const ROLE_DISPLAY_NAMES: Record<RoleType, string> = {
 const KNOWN_USER_ROLES: Record<string, RoleType> = {
   admin: 'admin',
   vinay: 'cab_vendor',
-  vinay_dobre: 'cab_vendor',
   aaryan: 'cab_vendor',
-  aaryan_ver: 'cab_vendor',
   sorabh: 'milk_vendor',
   home: 'home',
 }
@@ -183,7 +181,7 @@ export default function LoginPage() {
           const roleName = ROLE_DISPLAY_NAMES[actualRole] || actualRole
           setError(`रोल असंगत (Role Mismatch): यह खाता '${roleName}' के लिए पंजीकृत है। कृपया ड्रॉपडाउन में '${roleName}' चुनें।`)
         } else if (result.error === 'Contact system administrator') {
-          setError('खाता सक्रिय नहीं है। मास्टर एडमिन से संपर्क करें।')
+          setError('यह खाता मास्टर एडमिन द्वारा पॉज़ (अवरुद्ध) किया गया है। कृपया एडमिन से संपर्क करें। (Account Paused by Admin)')
         } else {
           setError('यूज़रनेम मौजूद नहीं है या पासवर्ड गलत है (User does not exist or incorrect username/password)।')
         }

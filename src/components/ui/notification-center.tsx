@@ -75,10 +75,21 @@ export function NotificationCenter() {
 
   const clearRead = async () => {
     try {
-      await fetch('/api/admin/notifications', { method: 'DELETE' })
-      setNotifications(prev => prev.filter(n => !n.isRead))
+      await fetch('/api/admin/notifications?all=true', { method: 'DELETE' })
+      setNotifications([])
+      setUnreadCount(0)
     } catch (err) {
-      console.error('Failed to clear read notifications:', err)
+      console.error('Failed to clear notifications:', err)
+    }
+  }
+
+  const clearAll = async () => {
+    try {
+      await fetch('/api/admin/notifications?all=true', { method: 'DELETE' })
+      setNotifications([])
+      setUnreadCount(0)
+    } catch (err) {
+      console.error('Failed to clear notifications:', err)
     }
   }
 
@@ -118,26 +129,28 @@ export function NotificationCenter() {
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-md p-0 flex flex-col gap-0 border-l border-outline/10 shadow-2xl bg-surface">
-        <SheetHeader className="p-8 border-b border-outline/10">
+        <SheetHeader className="p-6 border-b border-outline/10">
           <div className="flex items-center justify-between">
-            <SheetTitle className="text-2xl font-black text-on-surface tracking-tight uppercase tracking-widest">Notifications</SheetTitle>
-            <Button variant="ghost" size="sm" onClick={clearRead} className="text-on-surface-variant/40 font-bold text-xs uppercase tracking-wider hover:text-error hover:bg-error/5 transition-all">
-              Clear Read
-            </Button>
+            <SheetTitle className="text-lg font-black text-on-surface tracking-tight uppercase tracking-wider">सूचनाएं (Notifications)</SheetTitle>
+            {notifications.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearAll} className="text-on-surface-variant/60 font-bold text-xs uppercase tracking-wider hover:text-error hover:bg-error/5 transition-all">
+                Clear All
+              </Button>
+            )}
           </div>
-          <SheetDescription className="text-on-surface-variant/60 font-medium mt-1">
-            Proactive operational alerts and financial warnings.
+          <SheetDescription className="text-on-surface-variant/60 font-medium text-xs mt-0.5">
+            सिस्टम अलर्ट, सुरक्षा व वित्तीय सूचनाएं
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto">
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 px-8 text-center">
-              <div className="w-16 h-16 bg-surface-container-low rounded-full flex items-center justify-center mb-4">
-                <Bell className="w-8 h-8 text-on-surface-variant/20" />
+              <div className="w-14 h-14 bg-emerald-50 dark:bg-emerald-950/40 rounded-full flex items-center justify-center mb-3">
+                <Bell className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <p className="text-on-surface-variant/40 font-bold uppercase tracking-widest text-[11px]">All clear</p>
-              <p className="text-xs text-on-surface-variant/20 mt-1">No pending alerts for your review.</p>
+              <p className="text-emerald-700 dark:text-emerald-400 font-black text-sm">सब ठीक है (All Clear)</p>
+              <p className="text-xs text-on-surface-variant/60 mt-1">वर्तमान में कोई लंबित अलर्ट या सूचना नहीं है (No Pending Alerts)।</p>
             </div>
           ) : (
             <div className="divide-y divide-outline/5">
