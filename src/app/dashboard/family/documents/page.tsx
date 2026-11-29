@@ -11,7 +11,8 @@ import {
   User, CheckCircle2, AlertCircle, Calendar, RefreshCw,
   Search, ExternalLink, X, FileCheck, Shield, ChevronRight,
   Heart, UserCheck, Sparkles, Users, Home, Building, FolderArchive,
-  Image as ImageIcon, Trash2, Edit3, Copy, Check, ZoomIn, Camera, Lock
+  Image as ImageIcon, Trash2, Edit3, Copy, Check, ZoomIn, Camera, Lock,
+  ArrowLeft, CheckCircle, RotateCcw
 } from 'lucide-react'
 import {
   Dialog,
@@ -50,6 +51,22 @@ const CATEGORIES = [
   { id: 'other_docs', name: 'Other important documents', labelHindi: 'अन्य दस्तावेज', icon: FolderArchive, color: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' },
 ]
 
+// 1-टैप क्विक प्रीसेट्स
+const QUICK_PRESETS = [
+  { title: 'Aadhar Card', titleHindi: 'आधार कार्ड', icon: '🪪' },
+  { title: 'Pan Card', titleHindi: 'पैन कार्ड', icon: '💳' },
+  { title: 'Driving License', titleHindi: 'ड्राइविंग लाइसेंस', icon: '🚗' },
+  { title: 'Voter ID Card', titleHindi: 'वोटर आईडी कार्ड', icon: '🗳️' },
+  { title: 'Ayushman Card', titleHindi: 'आयुष्मान भारत कार्ड', icon: '🏥' },
+  { title: 'Ration Card', titleHindi: 'राशन कार्ड', icon: '🌾' },
+  { title: 'Birth Certificate', titleHindi: 'जन्म प्रमाण पत्र', icon: '📜' },
+  { title: 'Viklang Certificate', titleHindi: 'दिव्यांग प्रमाण पत्र', icon: '♿' },
+  { title: 'Registry & Sale Deed', titleHindi: 'रजिस्ट्री व विक्रय पत्र', icon: '📑' },
+  { title: 'Electricity Connection Bill', titleHindi: 'बिजली कनेक्शन रसीद', icon: '⚡' },
+  { title: 'Bank Passbook / Cheque', titleHindi: 'बैंक पासबुक / चेकबुक', icon: '🏦' },
+  { title: 'Insurance Policy', titleHindi: 'बीमा पॉलिसी बॉन्ड', icon: '🛡️' },
+]
+
 export default function FamilyDocumentsPage() {
   const [documents, setDocuments] = useState<FamilyDocument[]>([])
   const [activeCategory, setActiveCategory] = useState<string>('father')
@@ -57,8 +74,8 @@ export default function FamilyDocumentsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Modals state
-  const [showAddModal, setShowAddModal] = useState(false)
+  // Full Page Add/Edit Overlay State
+  const [showFullPageOverlay, setShowFullPageOverlay] = useState(false)
   const [viewingPhotoDoc, setViewingPhotoDoc] = useState<FamilyDocument | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -67,6 +84,7 @@ export default function FamilyDocumentsPage() {
     id: '',
     category: 'father',
     title: '',
+    titleHindi: '',
     docNumber: '',
     notes: '',
     photoBase64: '',
@@ -74,6 +92,30 @@ export default function FamilyDocumentsPage() {
   })
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Body Scroll Lock for Full Page UI
+  useEffect(() => {
+    if (showFullPageOverlay) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [showFullPageOverlay])
+
+  // ESC key listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (viewingPhotoDoc) setViewingPhotoDoc(null)
+        else if (showFullPageOverlay) setShowFullPageOverlay(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showFullPageOverlay, viewingPhotoDoc])
 
   // Fetch Documents from MongoDB Atlas
   const fetchDocuments = async () => {
@@ -143,18 +185,19 @@ export default function FamilyDocumentsPage() {
     reader.readAsDataURL(file)
   }
 
-  // Open Add Modal for current category
-  const openAddModal = (presetTitle = '') => {
+  // Open Full Page Add Screen for current category
+  const openAddFullPage = (presetTitle = '', presetHindi = '') => {
     setFormData({
       id: '',
       category: activeCategory,
       title: presetTitle,
+      titleHindi: presetHindi,
       docNumber: '',
       notes: '',
       photoBase64: '',
       status: 'pending'
     })
-    setShowAddModal(true)
+    setShowFullPageOverlay(true)
   }
 
   // Open Edit / Upload for existing doc
@@ -163,12 +206,22 @@ export default function FamilyDocumentsPage() {
       id: doc.id,
       category: doc.category,
       title: doc.title,
+      titleHindi: doc.titleHindi || '',
       docNumber: doc.docNumber || '',
       notes: doc.notes || '',
       photoBase64: doc.photoBase64 || doc.photoUrl || '',
       status: doc.status
     })
-    setShowAddModal(true)
+    setShowFullPageOverlay(true)
+  }
+
+  // Apply Quick Preset Click
+  const applyPreset = (preset: { title: string, titleHindi: string }) => {
+    setFormData(p => ({
+      ...p,
+      title: preset.title,
+      titleHindi: preset.titleHindi
+    }))
   }
 
   // Save Document to MongoDB Atlas
@@ -188,6 +241,7 @@ export default function FamilyDocumentsPage() {
         category: formData.category,
         categoryName: matchingCat?.name || formData.category,
         title: formData.title.trim(),
+        titleHindi: formData.titleHindi?.trim() || '',
         docNumber: formData.docNumber.trim(),
         notes: formData.notes.trim(),
         photoBase64: formData.photoBase64,
@@ -204,7 +258,7 @@ export default function FamilyDocumentsPage() {
       const data = await res.json()
       if (data.success) {
         await fetchDocuments()
-        setShowAddModal(false)
+        setShowFullPageOverlay(false)
       } else {
         alert(data.error || 'Failed to save document')
       }
@@ -264,11 +318,11 @@ export default function FamilyDocumentsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                  पारिवारिक दस्तावेज़ प्रबंधन
+                  पारिवारिक दस्तावेज़ प्रबंधन (Doc Vault)
                 </h1>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded border border-teal-200 dark:border-teal-800">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  MongoDB Atlas सुरक्षित
+                  MongoDB Atlas लाइव
                 </span>
               </div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
@@ -280,7 +334,7 @@ export default function FamilyDocumentsPage() {
           {/* Quick Action: Add New Document */}
           <div className="flex items-center gap-2 shrink-0">
             <Button
-              onClick={() => openAddModal()}
+              onClick={() => openAddFullPage()}
               className="h-10 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black px-4 text-xs shadow-xs gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" /> नया दस्तावेज़ जोड़ें
@@ -360,12 +414,12 @@ export default function FamilyDocumentsPage() {
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <Button
-            onClick={() => openAddModal()}
+            onClick={() => openAddFullPage()}
             variant="outline"
-            className="h-10 rounded-md border-dashed border-2 border-slate-300 dark:border-slate-700 text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer w-full sm:w-auto"
+            className="h-10 rounded-md border-dashed border-2 border-blue-400 dark:border-blue-700 text-xs font-black text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 gap-1.5 cursor-pointer w-full sm:w-auto"
           >
             <Plus className="w-4 h-4 text-blue-600" />
-            + {currentCategory.name} में नया फ़ील्ड जोड़ें
+            + {currentCategory.name} में नया दस्तावेज़ / फोटो जोड़ें
           </Button>
         </div>
       </div>
@@ -383,7 +437,7 @@ export default function FamilyDocumentsPage() {
             नया दस्तावेज़ फ़ील्ड जोड़ें और उसकी फोटो या नंबर यहाँ सुरक्षित सहेजें।
           </p>
           <Button
-            onClick={() => openAddModal()}
+            onClick={() => openAddFullPage()}
             className="rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
           >
             <Plus className="w-4 h-4 mr-1" /> पहला दस्तावेज़ जोड़ें
@@ -548,152 +602,330 @@ export default function FamilyDocumentsPage() {
         </div>
       )}
 
-      {/* 5. ADD / EDIT DOCUMENT MODAL */}
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="rounded-md bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 max-w-lg w-full">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-blue-600" />
-              <span>{formData.id ? 'दस्तावेज़ अपडेट करें' : `नया दस्तावेज़ फ़ील्ड जोड़ें (${currentCategory.name})`}</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              दस्तावेज़ का नाम, पहचान संख्या व उसकी फोटो सहेजें।
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveDocument} className="space-y-4 mt-3">
-            
-            {/* Category Selector */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">सदस्य / श्रेणी (Category)</Label>
-              <select
-                value={formData.category}
-                onChange={(e) => setFormData(p => ({ ...p, category: e.target.value }))}
-                className="w-full h-10 px-3 rounded-md bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-              >
-                {CATEGORIES.map(c => (
-                  <option key={c.id} value={c.id}>{c.name} ({c.labelHindi})</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Document Title / Name */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">दस्तावेज़ का नाम (Document Name) *</Label>
-              <Input
-                required
-                value={formData.title}
-                onChange={(e) => setFormData(p => ({ ...p, title: e.target.value }))}
-                placeholder="उदा. Aadhar Card, Voter ID, Registry..."
-                className="h-10 rounded-md text-xs font-semibold"
-              />
-            </div>
-
-            {/* Document Number */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">पहचान संख्या (Document Number / ID)</Label>
-              <Input
-                value={formData.docNumber}
-                onChange={(e) => setFormData(p => ({ ...p, docNumber: e.target.value }))}
-                placeholder="उदा. 4589 1234 9901"
-                className="h-10 rounded-md text-xs font-mono font-semibold"
-              />
-            </div>
-
-            {/* Photo / Document Upload */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">दस्तावेज़ की फोटो / इमेज (Photo Upload)</Label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={handlePhotoSelect}
-                className="hidden"
-              />
-
-              {formData.photoBase64 ? (
-                <div className="relative rounded border border-slate-200 dark:border-slate-700 p-2 flex items-center justify-between bg-slate-50 dark:bg-slate-850">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <img 
-                      src={formData.photoBase64} 
-                      alt="Preview" 
-                      className="h-12 w-12 rounded object-cover border border-slate-200 shrink-0" 
-                    />
-                    <div className="min-w-0">
-                      <span className="text-xs font-black text-emerald-600 block">फोटो संलग्न है ✓</span>
-                      <span className="text-[10px] text-slate-400 block truncate">बदलने के लिए फिर से क्लिक करें</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-8 text-xs font-bold cursor-pointer"
-                    >
-                      बदलें
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setFormData(p => ({ ...p, photoBase64: '' }))}
-                      className="h-8 w-8 p-0 text-rose-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 rounded-md p-4 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-850/50"
-                >
-                  <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
-                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 block">
-                    फोटो चुनें या कैमरे से खींचे
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">
-                    JPG, PNG या PDF (अधिकतम 8MB)
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Notes */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">अतिरिक्त जानकारी / नोट्स (Optional)</Label>
-              <Input
-                value={formData.notes}
-                onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
-                placeholder="उदा. ओरिजिनल अलमारी में रखा है, रिन्यूअल तारीख आदि"
-                className="h-10 rounded-md text-xs font-semibold"
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+      {/* 5. FULL-SCREEN DEDICATED DOCUMENT WORKSPACE (DESKTOP & MOBILE FULL VIEW) */}
+      {showFullPageOverlay && (
+        <div 
+          role="dialog" 
+          aria-modal="true" 
+          aria-label="दस्तावेज़ प्रबंधन"
+          className="fixed inset-0 z-[100] w-screen h-screen bg-slate-50 dark:bg-slate-950 overflow-y-auto flex flex-col animate-in fade-in-0 duration-150"
+        >
+          {/* A. शीर्ष नेविगेशन बार (Sticky Top Navbar) */}
+          <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowAddModal(false)}
-                className="h-10 rounded-md text-xs font-bold cursor-pointer"
+                size="sm"
+                onClick={() => setShowFullPageOverlay(false)}
+                className="h-9 px-3 rounded-md border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-extrabold text-xs text-slate-700 dark:text-slate-200 cursor-pointer flex items-center gap-1.5 shadow-2xs"
               >
-                रद्द करें
+                <ArrowLeft className="w-4 h-4 text-blue-600" />
+                <span className="hidden sm:inline">वापस</span>
               </Button>
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-md bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>{formData.id ? 'दस्तावेज़ संपादित करें' : 'नया दस्तावेज़ व फोटो जोड़ें'}</span>
+                    <span className="text-xs font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
+                      {CATEGORIES.find(c => c.id === formData.category)?.name}
+                    </span>
+                  </h1>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
               <Button
-                type="submit"
-                disabled={isSaving}
-                className="h-10 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-black text-xs px-5 shadow-xs cursor-pointer gap-1.5"
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowFullPageOverlay(false)}
+                className="h-8 w-8 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                title="बंद करें (ESC)"
               >
-                {isSaving ? 'सुरक्षित हो रहा है...' : 'दस्तावेज़ सुरक्षित करें 🚀'}
+                <X className="w-4 h-4" />
               </Button>
+            </div>
+          </header>
+
+          {/* B. मुख्य फ़ॉर्म सामग्री (Full Screen Content) */}
+          <form id="family-doc-form" onSubmit={handleSaveDocument} className="flex-1">
+            <div className="max-w-5xl mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-6 pb-36">
+              
+              {/* 1. सदस्य / श्रेणी चयन (Member Selector Grid) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span>1.</span>
+                  <span>दस्तावेज़ किस सदस्य / श्रेणी के लिए है? (Select Member / Category)</span>
+                </Label>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {CATEGORIES.map(cat => {
+                    const Icon = cat.icon
+                    const isSelected = formData.category === cat.id
+                    return (
+                      <button
+                        type="button"
+                        key={cat.id}
+                        onClick={() => setFormData(p => ({ ...p, category: cat.id }))}
+                        className={cn(
+                          "flex items-center gap-2.5 p-3 rounded-md border text-left transition-all cursor-pointer",
+                          isSelected
+                            ? "bg-blue-50/80 border-blue-600 dark:bg-blue-950/60 dark:border-blue-500 shadow-xs ring-1 ring-blue-500"
+                            : "bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-md flex items-center justify-center shrink-0",
+                          isSelected ? "bg-blue-600 text-white" : "bg-slate-100 dark:bg-slate-800 " + cat.color
+                        )}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-xs font-black text-slate-900 dark:text-white block truncate">
+                            {cat.name}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                            {cat.labelHindi}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* 2. क्विक प्रीसेट चिप्स (1-Tap Quick Presets) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                    <span>2.</span>
+                    <span>त्वरित चयन (Quick Document Presets - 1 Tap to Fill)</span>
+                  </Label>
+                  <span className="text-[10px] text-slate-400 font-semibold">क्लिक करके तुरंत नाम भरें</span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_PRESETS.map((preset, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={() => applyPreset(preset)}
+                      className={cn(
+                        "text-xs font-bold px-3 py-1.5 rounded-md border transition-all cursor-pointer flex items-center gap-1.5",
+                        formData.title === preset.title
+                          ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                          : "bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+                      )}
+                    >
+                      <span>{preset.icon}</span>
+                      <span>{preset.title}</span>
+                      <span className="text-[10px] opacity-75">({preset.titleHindi})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. दस्तावेज़ जानकारी ग्रिड (Document Info & Identification) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-4">
+                <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span>3.</span>
+                  <span>दस्तावेज़ का नाम व पहचान संख्या (Document Info)</span>
+                </Label>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Document Title */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      दस्तावेज़ का नाम (Document Name) *
+                    </Label>
+                    <Input
+                      required
+                      value={formData.title}
+                      onChange={(e) => setFormData(p => ({ ...p, title: e.target.value }))}
+                      placeholder="उदा. Aadhar Card, PAN, Voter ID..."
+                      className="h-11 rounded-md text-sm font-semibold"
+                    />
+                  </div>
+
+                  {/* Hindi Title (Optional) */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      हिंदी शीर्षक (Hindi Name / Title)
+                    </Label>
+                    <Input
+                      value={formData.titleHindi}
+                      onChange={(e) => setFormData(p => ({ ...p, titleHindi: e.target.value }))}
+                      placeholder="उदा. आधार कार्ड, पैन कार्ड..."
+                      className="h-11 rounded-md text-sm font-semibold"
+                    />
+                  </div>
+
+                  {/* Document Number */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      पहचान संख्या (Document / Certificate Number)
+                    </Label>
+                    <Input
+                      value={formData.docNumber}
+                      onChange={(e) => setFormData(p => ({ ...p, docNumber: e.target.value }))}
+                      placeholder="उदा. 4589 1234 9901, ABCDE1234F..."
+                      className="h-11 rounded-md text-sm font-mono font-bold"
+                    />
+                  </div>
+
+                  {/* Notes / Locker Details */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      लॉकर स्थान / विशेष टिप्पणी (Locker Location & Notes)
+                    </Label>
+                    <Input
+                      value={formData.notes}
+                      onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
+                      placeholder="उदा. बेडरूम अलमारी लॉकर 1, रिन्यूअल 2028 आदि"
+                      className="h-11 rounded-md text-sm font-semibold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. बड़ा फोटो / स्कैनर अपलोड ज़ोन (Spacious Photo Upload Zone) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-4">
+                <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <span>4.</span>
+                    <span>दस्तावेज़ की फोटो / स्कैन कॉपी (Photo Upload)</span>
+                  </span>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                    ✓ MongoDB Atlas क्लाउड में सुरक्षित
+                  </span>
+                </Label>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
+
+                {formData.photoBase64 ? (
+                  <div className="border border-slate-200 dark:border-slate-700 rounded-md p-4 bg-slate-50 dark:bg-slate-850 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 w-full sm:w-auto">
+                      <img 
+                        src={formData.photoBase64} 
+                        alt="Document Preview" 
+                        className="h-24 w-28 rounded-md object-cover border border-slate-200 dark:border-slate-700 shadow-xs" 
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-emerald-600 text-white text-xs font-black border-0">
+                            फोटो संलग्न है ✓
+                          </Badge>
+                        </div>
+                        <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-1">
+                          {formData.title || 'दस्तावेज़ फोटो'}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          क्लिक करके बदलें या हटाएं
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-9 rounded-md text-xs font-bold cursor-pointer gap-1.5"
+                      >
+                        <Upload className="w-3.5 h-3.5" /> फोटो बदलें
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setFormData(p => ({ ...p, photoBase64: '' }))}
+                        className="h-9 rounded-md text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> हटाएं
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-md p-8 sm:p-10 text-center cursor-pointer transition-all bg-slate-50/70 dark:bg-slate-850/50 hover:bg-blue-50/20 group"
+                  >
+                    <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-xs">
+                      <Camera className="w-7 h-7" />
+                    </div>
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                      दस्तावेज़ की फोटो चुनें या कैमरे से खींचें
+                    </h3>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                      मोबाइल या कंप्यूटर से ओरिजिनल दस्तावेज़, कार्ड या रसीद की फोटो अपलोड करें (JPG, PNG, PDF 8MB तक)
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-4 rounded-md text-xs font-bold border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-800"
+                    >
+                      <Upload className="w-3.5 h-3.5 mr-1" /> फाइल ब्राउज़ करें
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* C. फ़िक्स बॉटम स्टिकी बार (Fixed Bottom Sticky Bar) */}
+            <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xl">
+              
+              {/* Live Info Ticker */}
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <span className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-3 py-1 rounded border border-blue-200 dark:border-blue-800 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{CATEGORIES.find(c => c.id === formData.category)?.name}</span>
+                </span>
+                <span className="font-mono text-slate-500">
+                  {formData.title || 'नया दस्तावेज़'}
+                </span>
+                {formData.photoBase64 && (
+                  <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[11px] font-bold">
+                    फोटो संलग्न ✓
+                  </span>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowFullPageOverlay(false)}
+                  className="h-10 rounded-md text-xs font-bold px-5 border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 cursor-pointer flex-1 sm:flex-none"
+                >
+                  रद्द करें
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-10 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black px-7 text-xs shadow-sm cursor-pointer flex-1 sm:flex-none flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{isSaving ? 'सुरक्षित हो रहा है...' : 'दस्तावेज़ सुरक्षित करें 🚀'}</span>
+                </Button>
+              </div>
+
             </div>
 
           </form>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
 
       {/* 6. FULL SCREEN PHOTO VIEWER MODAL */}
       {viewingPhotoDoc && (

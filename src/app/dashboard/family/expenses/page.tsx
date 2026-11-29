@@ -10,15 +10,9 @@ import {
   Wallet, Plus, Trash2, Calendar, Download, RefreshCw,
   Search, ShoppingCart, Carrot, Zap, Flame, Milk, Package,
   TrendingDown, TrendingUp, IndianRupee, CheckCircle2, ChevronRight,
-  Filter, Layers, ArrowUpRight, DollarSign, Clock, Check
+  Filter, Layers, ArrowUpRight, DollarSign, Clock, Check, ArrowLeft, X,
+  CreditCard, Smartphone, Banknote, Building2
 } from 'lucide-react'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { cn } from '@/lib/utils'
 
 export interface HomeExpenseItem {
@@ -38,11 +32,21 @@ export interface HomeExpenseItem {
   createdAt?: string
 }
 
+// टिप्पणी के लिए त्वरित विकल्प (Quick Remark Presets)
+const REMARK_PRESETS = [
+  'महीने का मुख्य राशन व किराना',
+  'साप्ताहिक ताजी सब्जियां व फल',
+  'मासिक बिजली बिल भुगतान',
+  'रसोई गैस सिलेंडर रिफिल',
+  'डेयरी दूध का मासिक हिसाब',
+  'फुटकर घरेलू मेंटेनेंस व जरूरी सामान'
+]
+
 export default function MonthlyHomeExpensesPage() {
   const [expenses, setExpenses] = useState<HomeExpenseItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
-  const [showAddModal, setShowAddModal] = useState(false)
+  const [showFullPageOverlay, setShowFullPageOverlay] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
   // आज की तारीख व महीना
@@ -63,6 +67,29 @@ export default function MonthlyHomeExpensesPage() {
     paymentMode: 'UPI' as 'UPI' | 'Cash' | 'Card' | 'NetBanking',
     notes: ''
   })
+
+  // Body Scroll Lock for Full Page UI
+  useEffect(() => {
+    if (showFullPageOverlay) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [showFullPageOverlay])
+
+  // ESC key listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showFullPageOverlay) {
+        setShowFullPageOverlay(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showFullPageOverlay])
 
   // MongoDB Atlas से डेटा लोड करें
   const fetchExpenses = async () => {
@@ -143,7 +170,7 @@ export default function MonthlyHomeExpensesPage() {
     }
   }, [monthExpenses])
 
-  // मोडल में लाइव कुल हिसाब
+  // मोडल / फुल पेज में लाइव कुल हिसाब
   const modalCalculations = useMemo(() => {
     const g = Math.max(0, Number(formData.grocery || 0))
     const v = Math.max(0, Number(formData.vegetables || 0))
@@ -155,7 +182,7 @@ export default function MonthlyHomeExpensesPage() {
     return { g, v, el, gs, m, mi, sum }
   }, [formData])
 
-  // गैर-ऋणात्मक नंबर इनपुट
+  // गैर-ऋणात्मक नंबर इनपुट हैंडलर (Strictly clamp at 0)
   const handleNumericInput = (field: keyof typeof formData, val: string) => {
     if (val === '') {
       setFormData(p => ({ ...p, [field]: 0 }))
@@ -166,14 +193,23 @@ export default function MonthlyHomeExpensesPage() {
     setFormData(p => ({ ...p, [field]: Math.max(0, num) }))
   }
 
+  // क्विक स्टेप एड्जस्टर (+100, +500, +1000 आदि)
+  const adjustExpense = (field: 'grocery' | 'vegetables' | 'electricity' | 'gas' | 'milk' | 'misc', delta: number) => {
+    setFormData(p => {
+      const current = Number(p[field] || 0)
+      const next = Math.max(0, Math.round(current + delta))
+      return { ...p, [field]: next }
+    })
+  }
+
   const preventNegativeKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === '-' || e.key === 'Subtract') {
       e.preventDefault()
     }
   }
 
-  // मोडल ओपन
-  const openNewEntry = () => {
+  // फुल पेज वर्कस्पेस ओपन करें
+  const openNewEntryFullPage = () => {
     setFormData({
       id: '',
       date: todayISO,
@@ -186,7 +222,7 @@ export default function MonthlyHomeExpensesPage() {
       paymentMode: 'UPI',
       notes: ''
     })
-    setShowAddModal(true)
+    setShowFullPageOverlay(true)
   }
 
   // एंट्री सेव करें (MongoDB Atlas में सीधा सुरक्षित करें)
@@ -219,7 +255,7 @@ export default function MonthlyHomeExpensesPage() {
       const data = await res.json()
       if (data.success) {
         await fetchExpenses()
-        setShowAddModal(false)
+        setShowFullPageOverlay(false)
       } else {
         alert(data.error || 'Failed to save expense')
       }
@@ -305,7 +341,7 @@ export default function MonthlyHomeExpensesPage() {
           {/* Action Buttons */}
           <div className="flex items-center gap-2 shrink-0">
             <Button
-              onClick={openNewEntry}
+              onClick={openNewEntryFullPage}
               className="h-10 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black px-4 text-xs shadow-xs gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" /> नया खर्च दर्ज करें
@@ -436,7 +472,7 @@ export default function MonthlyHomeExpensesPage() {
       <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
         <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center justify-between">
           <span>खर्च वर्गीकरण अनुपात (Category Distribution)</span>
-          <span className="text-[10px] text-slate-400">माह: {selectedMonth}</span>
+          <span className="text-[10px] text-slate-400 font-bold">माह: {selectedMonth}</span>
         </h3>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -512,7 +548,7 @@ export default function MonthlyHomeExpensesPage() {
             <h3 className="text-sm font-black text-slate-900 dark:text-white">
               दैनिक खर्च विवरण सूची (Expense Log Entries)
             </h3>
-            <span className="text-xs text-slate-400">({monthExpenses.length} रिकॉर्ड)</span>
+            <span className="text-xs text-slate-400 font-bold">({monthExpenses.length} रिकॉर्ड)</span>
           </div>
 
           <div className="relative w-full sm:w-64">
@@ -521,7 +557,7 @@ export default function MonthlyHomeExpensesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="तारीख या टिप्पणी खोजें..."
-              className="pl-9 h-8 rounded-md bg-slate-50 dark:bg-slate-850 text-xs"
+              className="pl-9 h-8 rounded-md bg-slate-50 dark:bg-slate-850 text-xs font-semibold"
             />
           </div>
         </div>
@@ -535,7 +571,7 @@ export default function MonthlyHomeExpensesPage() {
             <p className="text-xs text-slate-400 mt-1 mb-4">
               'नया खर्च दर्ज करें' बटन दबाकर आज का राशन या बिल दर्ज करें।
             </p>
-            <Button onClick={openNewEntry} className="rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
+            <Button onClick={openNewEntryFullPage} className="rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
               <Plus className="w-4 h-4 mr-1" /> पहला खर्च दर्ज करें
             </Button>
           </div>
@@ -611,206 +647,492 @@ export default function MonthlyHomeExpensesPage() {
 
       </div>
 
-      {/* 5. ADD / RECORD EXPENSE MODAL */}
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="rounded-md bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 max-w-lg w-full">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <Wallet className="w-5 h-5 text-emerald-600" />
-              <span>घरेलू खर्च दर्ज करें (Add Home Expense)</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              राशन, सब्जी, बिजली, गैस, दूध व अन्य सभी खर्च दर्ज करें। कुल खर्च अपने आप जुड़ जाएगा।
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveExpense} className="space-y-4 mt-3">
-            
-            {/* Date & Payment Mode */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">तारीख (Entry Date) *</Label>
-                <Input
-                  type="date"
-                  required
-                  value={formData.date}
-                  onChange={(e) => setFormData(p => ({ ...p, date: e.target.value }))}
-                  className="h-10 rounded-md text-xs font-semibold"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">भुगतान माध्यम (Mode)</Label>
-                <select
-                  value={formData.paymentMode}
-                  onChange={(e) => setFormData(p => ({ ...p, paymentMode: e.target.value as any }))}
-                  className="w-full h-10 px-3 rounded-md bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                >
-                  <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
-                  <option value="Cash">नकद (Cash)</option>
-                  <option value="Card">क्रेडिट/डेबिट कार्ड (Card)</option>
-                  <option value="NetBanking">नेटबैंकिंग (Net Banking)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* 6 Expense Categories Inputs */}
-            <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-850 rounded-md border border-slate-200/80 dark:border-slate-800">
-              
-              {/* 1. Grocery */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <ShoppingCart className="w-3.5 h-3.5 text-blue-600" />
-                  <span>महीने का राशन (Grocery ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.grocery || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('grocery', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-              {/* 2. Vegetables */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Carrot className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>सब्जियां व फल (Veg ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.vegetables || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('vegetables', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-              {/* 3. Electricity */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5 text-amber-500" />
-                  <span>बिजली का बिल (Power ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.electricity || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('electricity', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-              {/* 4. Gas */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Flame className="w-3.5 h-3.5 text-rose-500" />
-                  <span>रसोई गैस (LPG Gas ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.gas || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('gas', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-              {/* 5. Milk */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Milk className="w-3.5 h-3.5 text-cyan-600" />
-                  <span>दूध का खर्च (Milk ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.milk || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('milk', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-              {/* 6. Other Misc */}
-              <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <Package className="w-3.5 h-3.5 text-purple-600" />
-                  <span>अन्य फुटकर (Misc ₹)</span>
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={formData.misc || ''}
-                  onKeyDown={preventNegativeKey}
-                  onChange={(e) => handleNumericInput('misc', e.target.value)}
-                  placeholder="0"
-                  className="h-9 rounded font-mono font-bold text-xs"
-                />
-              </div>
-
-            </div>
-
-            {/* Real-time Total Indicator */}
-            <div className="bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-md border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
-              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                कुल जोड़ (Total Entry Cost):
-              </span>
-              <span className="text-xl font-black font-mono text-emerald-700 dark:text-emerald-400">
-                ₹{modalCalculations.sum.toLocaleString()}
-              </span>
-            </div>
-
-            {/* Notes / Remarks */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">टिप्पणी / विवरण (Remarks)</Label>
-              <Input
-                value={formData.notes}
-                onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
-                placeholder="उदा. महीने का मुख्य किराना, सिलेंडर बुकिंग आदि"
-                className="h-10 rounded-md text-xs font-semibold"
-              />
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+      {/* 5. FULL-SCREEN DEDICATED HOME EXPENSES WORKSPACE (DESKTOP & MOBILE FULL VIEW) */}
+      {showFullPageOverlay && (
+        <div 
+          role="dialog" 
+          aria-modal="true" 
+          aria-label="मासिक घरेलू खर्च प्रविष्टि"
+          className="fixed inset-0 z-[100] w-screen h-screen bg-slate-50 dark:bg-slate-950 overflow-y-auto flex flex-col animate-in fade-in-0 duration-150"
+        >
+          {/* A. शीर्ष नेविगेशन बार (Sticky Top Navbar) */}
+          <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowAddModal(false)}
-                className="h-10 rounded-md text-xs font-bold cursor-pointer"
+                size="sm"
+                onClick={() => setShowFullPageOverlay(false)}
+                className="h-9 px-3 rounded-md border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-extrabold text-xs text-slate-700 dark:text-slate-200 cursor-pointer flex items-center gap-1.5 shadow-2xs"
               >
-                रद्द करें
+                <ArrowLeft className="w-4 h-4 text-emerald-600" />
+                <span className="hidden sm:inline">वापस</span>
               </Button>
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-md bg-gradient-to-tr from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <Wallet className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>घरेलू खर्च प्रविष्टि (Home Expense Entry)</span>
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                      {formData.date}
+                    </span>
+                  </h1>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
               <Button
-                type="submit"
-                disabled={isSaving}
-                className="h-10 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-5 shadow-xs cursor-pointer gap-1.5"
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowFullPageOverlay(false)}
+                className="h-8 w-8 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                title="बंद करें (ESC)"
               >
-                <Check className="w-4 h-4" />
-                <span>{isSaving ? 'सुरक्षित हो रहा है...' : 'खर्च सुरक्षित करें 🚀'}</span>
+                <X className="w-4 h-4" />
               </Button>
+            </div>
+          </header>
+
+          {/* B. मुख्य फ़ॉर्म सामग्री (Full Screen Content) */}
+          <form id="home-expense-form" onSubmit={handleSaveExpense} className="flex-1">
+            <div className="max-w-5xl mx-auto w-full p-4 sm:p-6 lg:p-8 space-y-6 pb-36">
+              
+              {/* 1. संदर्भ स्ट्रिप (तारीख व भुगतान माध्यम) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span>1.</span>
+                  <span>तारीख व भुगतान माध्यम (Date & Payment Mode)</span>
+                </Label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">तारीख (Date) *</Label>
+                    <Input
+                      type="date"
+                      required
+                      value={formData.date}
+                      onChange={(e) => setFormData(p => ({ ...p, date: e.target.value }))}
+                      className="h-11 rounded-md text-sm font-semibold font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">भुगतान माध्यम (Payment Method)</Label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { id: 'UPI', label: 'UPI / GPay', icon: Smartphone },
+                        { id: 'Cash', label: 'नकद (Cash)', icon: Banknote },
+                        { id: 'Card', label: 'कार्ड (Card)', icon: CreditCard },
+                        { id: 'NetBanking', label: 'नेटबैंकिंग', icon: Building2 }
+                      ].map(mode => {
+                        const isSelected = formData.paymentMode === mode.id
+                        const Icon = mode.icon
+                        return (
+                          <button
+                            type="button"
+                            key={mode.id}
+                            onClick={() => setFormData(p => ({ ...p, paymentMode: mode.id as any }))}
+                            className={cn(
+                              "flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-md border text-xs font-bold transition-all cursor-pointer",
+                              isSelected
+                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs ring-1 ring-emerald-500"
+                                : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                            )}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                            <span>{mode.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. 6 प्रमुख घरेलू खर्च कार्ड (Grand 6-Categories Grid) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                    <span>2.</span>
+                    <span>खर्च विवरण दर्ज करें (6 प्रमुख घरेलू मदे)</span>
+                  </Label>
+                  <span className="text-xs font-black font-mono text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded border border-emerald-200 dark:border-emerald-800">
+                    लाइव कुल: ₹{modalCalculations.sum.toLocaleString()}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  
+                  {/* Category 1: Monthly Grocery */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
+                          <ShoppingCart className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            महीने का राशन (Grocery)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">किराना, आटा, दाल, तेल आदि</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-blue-600">
+                        ₹{formData.grocery || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.grocery || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('grocery', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[500, 1000, 2000, 5000].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => adjustExpense('grocery', val)}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          +{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Category 2: Vegetables */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
+                          <Carrot className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            सब्जियां व फल (Vegetable)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">मंडी, ताजी सब्जी व फल</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-emerald-600">
+                        ₹{formData.vegetables || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.vegetables || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('vegetables', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[100, 200, 500, 1000].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => adjustExpense('vegetables', val)}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          +{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Category 3: Electricity */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center">
+                          <Zap className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            बिजली का बिल (Electricity)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">घर का मासिक विद्युत बिल</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-amber-600">
+                        ₹{formData.electricity || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.electricity || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('electricity', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[500, 1000, 1500, 2000].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => adjustExpense('electricity', val)}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          +{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Category 4: Gas */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center">
+                          <Flame className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            रसोई गैस (LPG Gas)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">सिलेंडर बुकिंग / पाइप्ड गैस</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-rose-600">
+                        ₹{formData.gas || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.gas || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('gas', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[950, 1050, 1150].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => setFormData(p => ({ ...p, gas: val }))}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          ₹{val}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => adjustExpense('gas', 100)}
+                        className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                      >
+                        +100
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Category 5: Milk */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-cyan-50 dark:bg-cyan-950/60 text-cyan-600 flex items-center justify-center">
+                          <Milk className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            दूध का खर्च (Milk)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">दैनिक घरेलू दूध व दही</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-cyan-600">
+                        ₹{formData.milk || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.milk || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('milk', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[500, 1000, 1500, 2400].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => adjustExpense('milk', val)}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          +{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Category 6: Other Misc */}
+                  <div className="bg-white dark:bg-slate-900 rounded-md p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center">
+                          <Package className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                            अन्य फुटकर खर्च (Misc)
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-semibold">दवा, सफाई, मरम्मत व विविध</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black font-mono text-purple-600">
+                        ₹{formData.misc || 0}
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400 font-mono">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={formData.misc || ''}
+                        onKeyDown={preventNegativeKey}
+                        onChange={(e) => handleNumericInput('misc', e.target.value)}
+                        placeholder="0"
+                        className="h-11 pl-7 rounded-md font-mono font-black text-base text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[100, 250, 500, 1000].map(val => (
+                        <button
+                          type="button"
+                          key={val}
+                          onClick={() => adjustExpense('misc', val)}
+                          className="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        >
+                          +{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+              {/* 3. टिप्पणी व त्वरित चिप्स (Remarks & Quick Presets) */}
+              <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
+                <Label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span>3.</span>
+                  <span>विवरण / टिप्पणी (Remarks & Notes)</span>
+                </Label>
+
+                <div className="flex flex-wrap gap-2">
+                  {REMARK_PRESETS.map((preset, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={() => setFormData(p => ({
+                        ...p,
+                        notes: p.notes ? `${p.notes}, ${preset}` : preset
+                      }))}
+                      className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+
+                <Input
+                  value={formData.notes}
+                  onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
+                  placeholder="उदा. डी-मार्ट से मासिक राशन, बिजली बिल नंबर 8912..."
+                  className="h-11 rounded-md text-sm font-semibold"
+                />
+              </div>
+
+            </div>
+
+            {/* C. फ़िक्स बॉटम स्टिकी बार (Fixed Bottom Sticky Bar) */}
+            <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xl">
+              
+              {/* Live Ticker Breakup */}
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <span className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-800">
+                  🛒 राशन+सब्जी: ₹{(modalCalculations.g + modalCalculations.v).toLocaleString()}
+                </span>
+                <span className="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded border border-amber-200 dark:border-amber-800">
+                  ⚡ यूटिलिटी: ₹{(modalCalculations.el + modalCalculations.gs + modalCalculations.m).toLocaleString()}
+                </span>
+                <span className="bg-emerald-600 text-white px-3 py-1 rounded text-sm font-black font-mono shadow-sm">
+                  💰 कुल जोड़: ₹{modalCalculations.sum.toLocaleString()}
+                </span>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowFullPageOverlay(false)}
+                  className="h-10 rounded-md text-xs font-bold px-5 border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 cursor-pointer flex-1 sm:flex-none"
+                >
+                  रद्द करें
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-10 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black px-7 text-xs shadow-sm cursor-pointer flex-1 sm:flex-none flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{isSaving ? 'सुरक्षित हो रहा है...' : 'खर्च सुरक्षित करें 🚀'}</span>
+                </Button>
+              </div>
+
             </div>
 
           </form>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
 
     </div>
   )
