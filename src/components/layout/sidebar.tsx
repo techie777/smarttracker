@@ -27,6 +27,7 @@ import {
   CreditCard,
   Gauge,
   ShieldAlert,
+  ShieldCheck,
   BookOpen,
   Milk,
   Home,
@@ -289,6 +290,29 @@ const generalItems: MenuItem[] = [
   },
 ]
 
+const familyItems: MenuItem[] = [
+  { 
+    name: 'दस्तावेज़ प्रबंधन (Doc Vault)', 
+    subtitle: 'Father, Mother, स्वयं, प्रॉपर्टी व कागजात', 
+    href: '/dashboard/family/documents', 
+    icon: ShieldCheck, 
+    iconBg: 'bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800', 
+    iconColor: 'text-blue-600 dark:text-blue-400', 
+    badge: 'लॉकर', 
+    badgeColor: 'bg-blue-500/15 text-blue-700 dark:text-blue-300' 
+  },
+  { 
+    name: 'मासिक घरेलू खर्च', 
+    subtitle: 'राशन, सब्जी, बिजली, गैस, दूध व अन्य', 
+    href: '/dashboard/family/expenses', 
+    icon: Wallet, 
+    iconBg: 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800', 
+    iconColor: 'text-emerald-600 dark:text-emerald-400', 
+    badge: 'खर्च', 
+    badgeColor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' 
+  },
+]
+
 export function Sidebar() {
   const { data: session } = useSession()
   const pathname = usePathname()
@@ -488,7 +512,21 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* E. सेटिंग्स (Admin Only) */}
+          {/* E. पारिवारिक व घरेलू प्रबंधन (Master Admin & Home) */}
+          {(isAdmin || userRole === 'home') && (
+            <div className="space-y-1.5 pt-2">
+              <div className="px-2">
+                <p className="text-[10px] font-black uppercase text-blue-700 dark:text-blue-400 tracking-wider flex items-center gap-1.5">
+                  <span>🏡</span> पारिवारिक व घरेलू प्रबंधन
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                {familyItems.map(renderNavCard)}
+              </div>
+            </div>
+          )}
+
+          {/* F. सेटिंग्स (Admin Only) */}
           {isAdmin && (
             <div className="space-y-1.5 pt-2">
               <div className="px-2">
