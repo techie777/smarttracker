@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -34,7 +34,10 @@ import {
   Key,
   Wrench,
   X,
-  ChevronRight
+  ChevronRight,
+  Type,
+  Minus,
+  Plus
 } from 'lucide-react'
 import {
   Dialog,
@@ -318,6 +321,35 @@ export function Sidebar() {
   const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen } = useSidebar()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [fontScale, setFontScale] = useState<number>(105)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('smarttracker_font_scale')
+      if (saved) {
+        const parsed = parseInt(saved, 10)
+        if (parsed >= 80 && parsed <= 140) {
+          setFontScale(parsed)
+          const px = Math.round(16 * (parsed / 100) * 10) / 10
+          document.documentElement.style.setProperty('--app-font-size', `${px}px`)
+        }
+      } else {
+        document.documentElement.style.setProperty('--app-font-size', '16.5px')
+      }
+    }
+  }, [])
+
+  const adjustFontScale = (delta: number) => {
+    setFontScale(prev => {
+      const next = Math.min(135, Math.max(90, prev + delta))
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('smarttracker_font_scale', next.toString())
+        const px = Math.round(16 * (next / 100) * 10) / 10
+        document.documentElement.style.setProperty('--app-font-size', `${px}px`)
+      }
+      return next
+    })
+  }
 
   const userRole = session?.user?.role || 'admin'
   const isAdmin = userRole === 'admin'
@@ -573,6 +605,39 @@ export function Sidebar() {
             )}>
               {isAdmin ? 'एडमिन' : isCabVendor ? 'कैब' : isMilkVendor ? 'वेंडर' : 'होम'}
             </Badge>
+          </div>
+
+          {/* Font Size Adjuster (+ / - Buttons) */}
+          <div className="bg-white dark:bg-slate-850 px-2.5 py-1.5 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+            <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+              <Type className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="text-[11px] font-bold">फॉन्ट साइज (Font)</span>
+            </div>
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded border border-slate-200/80 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => adjustFontScale(-5)}
+                disabled={fontScale <= 90}
+                className="h-6 w-6 flex items-center justify-center rounded bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-black text-xs text-slate-800 dark:text-slate-100 disabled:opacity-30 cursor-pointer shadow-xs active:scale-95 transition-all"
+                title="फॉन्ट छोटा करें (-)"
+                aria-label="Decrease Font Size"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <span className="px-1.5 text-[11px] font-mono font-black text-slate-800 dark:text-slate-100 min-w-[38px] text-center">
+                {fontScale}%
+              </span>
+              <button
+                type="button"
+                onClick={() => adjustFontScale(5)}
+                disabled={fontScale >= 135}
+                className="h-6 w-6 flex items-center justify-center rounded bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-black text-xs text-slate-800 dark:text-slate-100 disabled:opacity-30 cursor-pointer shadow-xs active:scale-95 transition-all"
+                title="फॉन्ट बड़ा करें (+)"
+                aria-label="Increase Font Size"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 pt-0.5">

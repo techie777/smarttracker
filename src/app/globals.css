@@ -105,11 +105,13 @@
   * {
     @apply border-gray-200 outline-none;
   }
+  html {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: var(--app-font-size, 16.5px);
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     @apply bg-surface text-on-surface;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-  }
-  html {
     font-family: 'Plus Jakarta Sans', sans-serif;
   }
 

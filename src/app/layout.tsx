@@ -30,6 +30,26 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased overflow-x-hidden`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var s = localStorage.getItem('smarttracker_font_scale');
+                if (s) {
+                  var scale = parseInt(s, 10);
+                  if (scale >= 80 && scale <= 140) {
+                    var px = Math.round(16 * (scale / 100) * 10) / 10;
+                    document.documentElement.style.setProperty('--app-font-size', px + 'px');
+                  }
+                } else {
+                  document.documentElement.style.setProperty('--app-font-size', '16.5px');
+                }
+              } catch (e) {}
+            `,
+          }}
+        />
+      </head>
       <body 
         className="min-h-full flex flex-col bg-background text-on-surface transition-colors duration-300 overflow-x-hidden"
         suppressHydrationWarning

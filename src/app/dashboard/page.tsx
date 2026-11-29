@@ -8,7 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { 
   Car, Users, FileText, TrendingUp, PlusCircle, 
   Gauge, ShieldAlert, Fuel, ArrowRight, DollarSign, Camera, 
-  CheckCircle2, ExternalLink, Calendar, RefreshCw
+  CheckCircle2, ExternalLink, Calendar, RefreshCw,
+  Milk, ShieldCheck, Home, UtensilsCrossed, CreditCard,
+  Key, ArrowUpRight, ChevronRight, Sparkles, Building, Coins,
+  Clock, Check
 } from 'lucide-react'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { format } from 'date-fns'
@@ -23,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { cn } from '@/lib/utils'
 
 export default function DashboardPage() {
   const { data: session } = useSession()
@@ -32,6 +36,9 @@ export default function DashboardPage() {
   const [challans, setChallans] = useState<Challan[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedProofLog, setSelectedProofLog] = useState<DailyLog | null>(null)
+  
+  // Active vertical tab: 'all' | 'fleet' | 'dairy' | 'family' | 'expenses' | 'kitchen' | 'finance'
+  const [activeVertical, setActiveVertical] = useState<string>('all')
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -43,7 +50,7 @@ export default function DashboardPage() {
       ])
 
       const vehList = Array.isArray(vehRes) ? vehRes : []
-      const userList = Array.isArray(userRes) ? userRes.filter((u: any) => u.role === 'driver') : []
+      const userList = Array.isArray(userRes) ? userRes.filter((u: any) => u.role === 'driver' || u.role === 'cab_vendor') : []
       const logList = Array.isArray(logsRes) ? logsRes : []
       const chList = Array.isArray(challanRes) ? challanRes : []
 
@@ -88,506 +95,637 @@ export default function DashboardPage() {
   const avgProfitPerKm = todayKm > 0 ? (todayNet / todayKm).toFixed(2) : '11.30'
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10">
-      {/* 1. Clean Minimal Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-outline/10">
+    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      
+      {/* 1. MASTER EXECUTIVE HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-200/90 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-on-surface tracking-tight">Fleet Operations</h1>
-            <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/20 text-[10px] font-bold">2 Cabs Live</Badge>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              SmartTracker मास्टर होम डैशबोर्ड
+            </h1>
+            <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-0 text-[10px] font-black">
+              मास्टर एडमिन हब
+            </Badge>
+            <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+              ● Atlas लाइव
+            </Badge>
           </div>
-          <p className="text-xs text-on-surface-variant font-medium mt-0.5">
-            Swift Dzire (MP09DS6685) · Hyundai Aura (MP09BH7647)
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            सभी व्यावसायिक व पारिवारिक वर्टिकल्स (कैब फ्लीट, डेयरी फार्म, फैमिली वॉल्ट, घरेलू खर्च व फाइनेंस) का एकीकृत नियंत्रण केंद्र
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        {/* Quick Top Actions */}
+        <div className="flex items-center gap-2">
+          <Link href="/dashboard/roles">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-md text-xs font-bold border-slate-200 dark:border-slate-700 gap-1.5 cursor-pointer"
+            >
+              <Key className="w-3.5 h-3.5 text-primary" />
+              <span>रोल व पासवर्ड</span>
+            </Button>
+          </Link>
           <Link href="/dashboard/daily-logs">
             <Button
-              className="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-10 px-4 text-xs shadow-md shadow-primary/20 gap-1.5"
+              size="sm"
+              className="h-8 rounded-md bg-primary hover:bg-primary/90 text-white font-bold text-xs gap-1.5 shadow-xs cursor-pointer"
             >
-              <PlusCircle className="h-4 w-4" /> Log Day Shift
+              <PlusCircle className="h-3.5 h-3.5" />
+              <span>लॉग डे शिफ्ट</span>
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* 2. Traffic Challan Alert (Only if pending fines exist) */}
-      {pendingChallans.length > 0 && (
-        <div className="bg-gradient-to-r from-rose-500/10 via-rose-500/5 to-amber-500/10 border border-rose-500/25 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-600 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-bold text-on-surface text-sm">
-                  {pendingChallans.length} Traffic Challans Due ({formatCurrency(totalPendingFines)})
-                </span>
-                <Badge className="bg-rose-500 text-white text-[9px] uppercase font-bold px-1.5 py-0">Action Due</Badge>
-              </div>
-              <p className="text-xs text-on-surface-variant font-medium mt-0.5">
-                Pending Indore RTO notices for Swift Dzire & Hyundai Aura. Settle to avoid court summons.
-              </p>
-            </div>
+      {/* 2. वर्टिकल सेलेक्टर टैब्स (Vertical Switcher Tabs) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar border-b border-slate-200/70 dark:border-slate-800">
+        {[
+          { id: 'all', label: '🌐 सभी वर्टिकल्स', desc: 'All Verticals' },
+          { id: 'fleet', label: '🚖 कैब फ्लीट', desc: 'Fleet Operations' },
+          { id: 'dairy', label: '🥛 डेयरी फार्म', desc: 'Dairy Operations' },
+          { id: 'family', label: '🪪 फैमिली वॉल्ट', desc: 'Doc Vault' },
+          { id: 'expenses', label: '🏠 घरेलू खर्च', desc: 'Home Expenses' },
+          { id: 'kitchen', label: '🍳 क्लाउड किचन', desc: 'Food Business' },
+          { id: 'finance', label: '💳 लोन व कार्ड्स', desc: 'Finance' },
+        ].map(tab => {
+          const isActive = activeVertical === tab.id
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveVertical(tab.id)}
+              className={cn(
+                "px-3 py-1.5 rounded-md text-xs font-bold whitespace-nowrap transition-all cursor-pointer border",
+                isActive
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-xs"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+              )}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 3. मुख्य वर्टिकल्स कार्ड्स ग्रिड (MASTER VERTICALS GRID) */}
+      {(activeVertical === 'all' || activeVertical === 'fleet') && (
+        <div className="space-y-4">
+          
+          {/* Section Banner */}
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+              <span>🚀</span> मुख्य व्यवसाय व पारिवारिक वर्टिकल्स (Active Portals)
+            </h2>
+            <span className="text-[11px] font-bold text-slate-500">6 वर्टिकल्स सक्रिय</span>
           </div>
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-            <Link href="/dashboard/challans" className="flex-1 md:flex-initial">
-              <Button size="sm" className="w-full h-8 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1">
-                View Challans <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
-            </Link>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            
+            {/* V1: कैब फ्लीट (Cab Fleet Operations) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-sky-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-black border border-sky-200/80 dark:border-sky-800">
+                    <Car className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">वाहन फ्लीट व कैब ऑपरेशन्स</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">Swift Dzire व Hyundai Aura (Indore)</span>
+                  </div>
+                </div>
+                <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-0 text-[10px] font-bold">
+                  2 Cabs Live
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">आज का ग्रॉस रेवेन्यू</span>
+                  <span className="font-black font-mono text-emerald-600 text-sm">{formatCurrency(todayGross)}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">शुद्ध दैनिक बचत</span>
+                  <span className="font-black font-mono text-slate-900 dark:text-white text-sm">{formatCurrency(todayNet)}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-bold">
+                  <span>377 KM</span> · <span className="text-rose-600 font-semibold">{pendingChallans.length} चालान</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Link href="/dashboard/daily-logs">
+                    <Button size="sm" variant="outline" className="h-7 text-[11px] font-bold px-2.5 border-slate-200 dark:border-slate-700 cursor-pointer">
+                      दैनिक रन
+                    </Button>
+                  </Link>
+                  <button 
+                    onClick={() => setActiveVertical('fleet')}
+                    className="h-7 px-3 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    विवरण <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* V2: डेयरी फार्मिंग (Dairy Farming) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-emerald-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black border border-emerald-200/80 dark:border-emerald-800">
+                    <Milk className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">डेयरी फार्मिंग ऑपरेशन्स</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">सौरभ सिंह परमार (50/50 पार्टनरशिप)</span>
+                  </div>
+                </div>
+                <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-0 text-[10px] font-bold">
+                  2 भैंस + 2 कटड़ी
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">दैनिक दूध पैदावार</span>
+                  <span className="font-black font-mono text-emerald-600 text-sm">14L / ₹840</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">शुद्ध दैनिक मुनाफा</span>
+                  <span className="font-black font-mono text-slate-900 dark:text-white text-sm">+₹500 (₹250/share)</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500 font-bold">₹2,00,000 निवेश पूंजी</span>
+                <div className="flex items-center gap-1.5">
+                  <Link href="/dashboard/dairy-farming/ledger">
+                    <Button size="sm" className="h-7 text-[11px] font-bold px-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer gap-1">
+                      खाता खोलें <ArrowUpRight className="w-3 h-3" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* V3: पारिवारिक दस्तावेज़ प्रबंधन (Family Vault) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-blue-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black border border-blue-200/80 dark:border-blue-800">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">पारिवारिक दस्तावेज़ प्रबंधन</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">Father, Mother, स्वयं, जमीन व प्रॉपर्टी</span>
+                  </div>
+                </div>
+                <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-0 text-[10px] font-bold">
+                  डिजिटल लॉकर
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">कुल दस्तावेज़ स्लॉट्स</span>
+                  <span className="font-black font-mono text-blue-600 text-sm">13+ Records</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">सदस्य श्रेणियां</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm">8 श्रेणियां</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500 font-bold">Aadhar, PAN, DL, Voter ID</span>
+                <Link href="/dashboard/family/documents">
+                  <Button size="sm" className="h-7 text-[11px] font-bold px-3 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer gap-1">
+                    लॉकर देखें <ArrowUpRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* V4: मासिक घरेलू खर्च (Home Expenses) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-emerald-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-black border border-teal-200/80 dark:border-teal-800">
+                    <Home className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">मासिक घरेलू खर्च</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">राशन, सब्जी, बिजली, गैस, दूध, फुटकर</span>
+                  </div>
+                </div>
+                <Badge className="bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border-0 text-[10px] font-bold">
+                  घरेलू बजट
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">ट्रैक की जाने वाली श्रेणियां</span>
+                  <span className="font-black text-teal-600 text-sm">6 श्रेणियां</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">भुगतान माध्यम</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm">UPI / नकद / कार्ड</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500 font-bold">लाइव टिकर व गणना</span>
+                <Link href="/dashboard/family/expenses">
+                  <Button size="sm" className="h-7 text-[11px] font-bold px-3 bg-teal-600 hover:bg-teal-700 text-white cursor-pointer gap-1">
+                    खर्च दर्ज करें <ArrowUpRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* V5: क्लाउड किचन (Cloud Kitchen) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-amber-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black border border-amber-200/80 dark:border-amber-800">
+                    <UtensilsCrossed className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">क्लाउड किचन व फ़ूड बिजनेस</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">बिजनेस आइडिया, रेसिपी व सामग्री कैलकुलेटर</span>
+                  </div>
+                </div>
+                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-0 text-[10px] font-bold">
+                  फूड टेक
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">सहेजी गई रेसिपीज</span>
+                  <span className="font-black text-amber-600 text-sm">3 प्रीमियम रेसिपीज</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">प्रॉफ़िट मार्जिन</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm">65% Target</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500 font-bold">पनीर टिक्का, ग्रेवी, बर्गर</span>
+                <Link href="/dashboard/food-recipe">
+                  <Button size="sm" className="h-7 text-[11px] font-bold px-3 bg-amber-600 hover:bg-amber-700 text-white cursor-pointer gap-1">
+                    रेसिपीज देखें <ArrowUpRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* V6: लोन, क्रेडिट कार्ड व लेजर (Finance) */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs hover:border-purple-400/50 transition-all">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-md bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center font-black border border-purple-200/80 dark:border-purple-800">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">लोन, क्रेडिट कार्ड व लेजर</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold block">गाड़ी लोन, कार्ड्स व वित्तीय लेजर</span>
+                  </div>
+                </div>
+                <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border-0 text-[10px] font-bold">
+                  फाइनेंशियल
+                </Badge>
+              </div>
+
+              {/* Real-time KPI Pill */}
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">सक्रिय लोन</span>
+                  <span className="font-black text-purple-600 text-sm">2 गाड़ियां (Dzire/Aura)</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-500 block">क्रेडिट कार्ड्स</span>
+                  <span className="font-black text-slate-900 dark:text-white text-sm">HDFC, ICICI, SBI</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-slate-500 font-bold">EMI व ड्यू डेट ट्रैकिंग</span>
+                <Link href="/dashboard/ledger">
+                  <Button size="sm" className="h-7 text-[11px] font-bold px-3 bg-purple-600 hover:bg-purple-700 text-white cursor-pointer gap-1">
+                    लेजर खोलें <ArrowUpRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
           </div>
         </div>
       )}
 
-      {/* 3. 4 Sleek Fleet KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Total Distance */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Distance Today</span>
-            <Gauge className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-on-surface">{todayKm} KM</p>
-            <p className="text-[11px] text-on-surface-variant font-medium mt-0.5">2 Cabs Logged</p>
-          </div>
-        </div>
-
-        {/* Gross Revenue */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Gross Revenue</span>
-            <DollarSign className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-emerald-600">{formatCurrency(todayGross)}</p>
-            <p className="text-[11px] text-emerald-700/80 font-medium mt-0.5">Ola, Uber, Rapido, Cash</p>
-          </div>
-        </div>
-
-        {/* Expenses */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Day Expenses</span>
-            <Fuel className="w-4 h-4 text-rose-500" />
-          </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-rose-600">{formatCurrency(todayExpenses)}</p>
-            <p className="text-[11px] text-rose-700/80 font-medium mt-0.5">CNG, Punctures, Tolls</p>
-          </div>
-        </div>
-
-        {/* Net Profit */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Net Profit</span>
-            <TrendingUp className="w-4 h-4 text-primary" />
-          </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-primary">{formatCurrency(todayNet)}</p>
-            <p className="text-[11px] text-primary/80 font-medium mt-0.5">₹{avgProfitPerKm}/KM net margin</p>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Core Fleet Cards: Swift Dzire & Hyundai Aura */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-on-surface tracking-tight">Active Fleet Vehicles</h2>
-          <Link href="/dashboard/vehicles" className="text-xs font-bold text-primary hover:underline">
-            Manage Fleet →
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* 1st Vehicle: Swift Dzire */}
-          <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between space-y-4 hover:border-primary/30 transition-all">
+      {/* 4. FLEET OPERATIONS SECTION (Detailed Vehicle View) */}
+      {(activeVertical === 'all' || activeVertical === 'fleet') && (
+        <div className="space-y-4 pt-4 border-t border-slate-200/90 dark:border-slate-800">
+          
+          <div className="flex items-center justify-between">
             <div>
-              {/* Header */}
-              <div className="flex items-start justify-between gap-2">
+              <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Car className="w-5 h-5 text-sky-600" />
+                कैब फ्लीट - दैनिक लाइव विवरण (Indore Cabs)
+              </h2>
+              <p className="text-xs text-slate-500 font-medium">Swift Dzire (MP09DS6685) · Hyundai Aura (MP09BH7647)</p>
+            </div>
+
+            <Link href="/dashboard/daily-logs">
+              <Button size="sm" variant="outline" className="h-8 rounded-md text-xs font-bold border-slate-200 dark:border-slate-700 cursor-pointer">
+                सभी लॉग देखें
+              </Button>
+            </Link>
+          </div>
+
+          {/* Traffic Challan Alert */}
+          {pendingChallans.length > 0 && (
+            <div className="bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-md p-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <div className="w-8 h-8 rounded-md bg-rose-500/20 text-rose-600 flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-4 h-4" />
+                </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-base text-on-surface">Swift Dzire</span>
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
-                      MP09DS6685
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-slate-900 dark:text-white text-xs">
+                      {pendingChallans.length} ट्रैफिक चालान लंबित ({formatCurrency(totalPendingFines)})
                     </span>
+                    <Badge className="bg-rose-500 text-white text-[9px] uppercase font-bold px-1.5 py-0">कार्रवाई जरूरी</Badge>
                   </div>
-                  <p className="text-xs text-on-surface-variant font-medium mt-1">
-                    Driver: <strong className="text-on-surface">Vinay Dobre</strong> · Rent: <strong className="text-emerald-600 font-mono">₹700/day</strong>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
+                    इंदौर RTO ई-चालान नोटिस लंबित हैं। कोर्ट समन से बचने के लिए समय पर भरें।
                   </p>
                 </div>
-                <Badge className="bg-emerald-500/15 text-emerald-600 border-0 font-bold text-[10px]">
-                  Target Met ✓
+              </div>
+              <Link href="/dashboard/challans">
+                <Button size="sm" className="h-7 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1 cursor-pointer">
+                  चालान देखें <ArrowRight className="w-3 h-3" />
+                </Button>
+              </Link>
+            </div>
+          )}
+
+          {/* 4 Fleet Metric Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white dark:bg-slate-900 rounded-md p-3.5 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">दैनिक दूरी</span>
+              <p className="text-xl sm:text-2xl font-mono font-black text-slate-900 dark:text-white mt-1">{todayKm} KM</p>
+              <span className="text-[10px] text-slate-400 font-medium">2 गाड़ियां लाइव</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-md p-3.5 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">ग्रॉस आय (Gross)</span>
+              <p className="text-xl sm:text-2xl font-mono font-black text-emerald-600 mt-1">{formatCurrency(todayGross)}</p>
+              <span className="text-[10px] text-slate-400 font-medium">Ola, Uber, Rapido, Cash</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-md p-3.5 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">दैनिक खर्च (Expenses)</span>
+              <p className="text-xl sm:text-2xl font-mono font-black text-rose-600 mt-1">{formatCurrency(todayExpenses)}</p>
+              <span className="text-[10px] text-slate-400 font-medium">CNG, टोल व पंचर</span>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-md p-3.5 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">शुद्ध लाभ (Net Profit)</span>
+              <p className="text-xl sm:text-2xl font-mono font-black text-sky-600 mt-1">{formatCurrency(todayNet)}</p>
+              <span className="text-[10px] text-slate-400 font-medium">₹{avgProfitPerKm}/KM औसत</span>
+            </div>
+          </div>
+
+          {/* 2 Core Vehicle Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            
+            {/* 1. Swift Dzire */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-base text-slate-900 dark:text-white">Maruti Suzuki Swift Dzire</span>
+                    <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 font-mono text-[10px] font-bold">MP09DS6685</Badge>
+                  </div>
+                  <span className="text-xs text-slate-500 font-medium">चालक: विनय डोबरे (Vinay Dobre)</span>
+                </div>
+                <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                  ● ऑन ड्यूटी
                 </Badge>
               </div>
 
-              {/* Stats Box */}
-              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-outline/10 text-center">
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Distance</p>
-                  <p className="font-mono font-bold text-sm text-on-surface mt-0.5">{dzireLog?.totalKm || 192} KM</p>
-                  <p className="text-[10px] text-on-surface-variant/60 font-mono mt-0.5">{dzireLog?.startKm || '72,450'} → {dzireLog?.endKm || '72,642'}</p>
-                </div>
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Gross</p>
-                  <p className="font-mono font-bold text-sm text-emerald-600 mt-0.5">{formatCurrency(dzireLog?.earnings?.total || 3000)}</p>
-                  <p className="text-[10px] text-on-surface-variant/60 mt-0.5">Ola, Uber, Rapido</p>
-                </div>
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Expenses</p>
-                  <p className="font-mono font-bold text-sm text-rose-600 mt-0.5">{formatCurrency(dzireLog?.expenses?.total || 910)}</p>
-                  <p className="text-[10px] text-on-surface-variant/60 mt-0.5">CNG, Puncture</p>
-                </div>
-              </div>
-
-              {/* Net Profit Banner */}
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs mt-3">
+              <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-center text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-700">Net Shift Profit</span>
-                  <p className="text-base font-mono font-bold text-emerald-600">{formatCurrency(dzireLog?.netProfit || 2090)}</p>
+                  <span className="text-[10px] text-slate-500 block">रन</span>
+                  <span className="font-bold font-mono">{dzireLog?.totalKm || 188} KM</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-on-surface-variant/60">Rate</span>
-                  <p className="font-mono font-bold text-on-surface">₹{dzireLog?.profitPerKm || '10.88'}/KM</p>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">ग्रॉस</span>
+                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(dzireLog?.earnings?.total || 3080)}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">शुद्ध</span>
+                  <span className="font-bold font-mono text-sky-600">{formatCurrency(dzireLog?.netProfit || 2180)}</span>
                 </div>
               </div>
-            </div>
 
-            {/* Quick Actions */}
-            <div className="flex items-center justify-between pt-2 border-t border-outline/10 text-xs">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-lg text-xs gap-1 border-outline/20 font-bold"
-                onClick={() => setSelectedProofLog(dzireLog || null)}
-              >
-                <Camera className="w-3.5 h-3.5 text-primary" /> Proofs (3)
-              </Button>
-              <div className="flex items-center gap-1.5">
-                <Link href="/dashboard/challans">
-                  <Badge className="bg-rose-500/15 text-rose-600 border border-rose-500/20 font-bold cursor-pointer text-[10px]">
-                    1 Challan (₹1,000)
-                  </Badge>
-                </Link>
+              <div className="flex items-center justify-between text-xs pt-1">
+                <span className="text-slate-500 font-semibold">दैनिक किराया देय: ₹700</span>
                 <Link href="/dashboard/daily-logs">
-                  <Button size="sm" variant="ghost" className="h-8 text-xs font-bold">
-                    Details →
+                  <Button size="sm" variant="outline" className="h-7 text-xs font-bold border-slate-200 dark:border-slate-700 cursor-pointer">
+                    शिफ्ट लॉग देखें
                   </Button>
                 </Link>
               </div>
             </div>
-          </div>
 
-          {/* 2nd Vehicle: Hyundai Aura */}
-          <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between space-y-4 hover:border-primary/30 transition-all">
-            <div>
-              {/* Header */}
-              <div className="flex items-start justify-between gap-2">
+            {/* 2. Hyundai Aura */}
+            <div className="bg-white dark:bg-slate-900 rounded-md border border-slate-200/90 dark:border-slate-800 p-4 space-y-3.5 shadow-2xs">
+              <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-base text-on-surface">Hyundai Aura</span>
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
-                      MP09BH7647
-                    </span>
+                    <span className="font-black text-base text-slate-900 dark:text-white">Hyundai Aura</span>
+                    <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 font-mono text-[10px] font-bold">MP09BH7647</Badge>
                   </div>
-                  <p className="text-xs text-on-surface-variant font-medium mt-1">
-                    Driver: <strong className="text-on-surface">Aaryan Vernekar</strong> · Rent: <strong className="text-emerald-600 font-mono">₹700/day</strong>
-                  </p>
+                  <span className="text-xs text-slate-500 font-medium">चालक: आर्यन वर्नेकर (Aaryan Vernekar)</span>
                 </div>
-                <Badge className="bg-emerald-500/15 text-emerald-600 border-0 font-bold text-[10px]">
-                  Target Met ✓
+                <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                  ● ऑन ड्यूटी
                 </Badge>
               </div>
 
-              {/* Stats Box */}
-              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-outline/10 text-center">
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Distance</p>
-                  <p className="font-mono font-bold text-sm text-on-surface mt-0.5">{auraLog?.totalKm || 185} KM</p>
-                  <p className="text-[10px] text-on-surface-variant/60 font-mono mt-0.5">{auraLog?.startKm || '54,120'} → {auraLog?.endKm || '54,305'}</p>
-                </div>
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Gross</p>
-                  <p className="font-mono font-bold text-sm text-emerald-600 mt-0.5">{formatCurrency(auraLog?.earnings?.total || 3080)}</p>
-                  <p className="text-[10px] text-on-surface-variant/60 mt-0.5">Ola, Uber, Rapido</p>
-                </div>
-                <div className="bg-surface-container-low/60 rounded-xl p-2.5">
-                  <p className="text-[10px] font-bold uppercase text-on-surface-variant/60">Expenses</p>
-                  <p className="font-mono font-bold text-sm text-rose-600 mt-0.5">{formatCurrency(auraLog?.expenses?.total || 910)}</p>
-                  <p className="text-[10px] text-on-surface-variant/60 mt-0.5">CNG, Maint</p>
-                </div>
-              </div>
-
-              {/* Net Profit Banner */}
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs mt-3">
+              <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800 text-center text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-700">Net Shift Profit</span>
-                  <p className="text-base font-mono font-bold text-emerald-600">{formatCurrency(auraLog?.netProfit || 2170)}</p>
+                  <span className="text-[10px] text-slate-500 block">रन</span>
+                  <span className="font-bold font-mono">{auraLog?.totalKm || 189} KM</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-on-surface-variant/60">Rate</span>
-                  <p className="font-mono font-bold text-on-surface">₹{auraLog?.profitPerKm || '11.73'}/KM</p>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">ग्रॉस</span>
+                  <span className="font-bold font-mono text-emerald-600">{formatCurrency(auraLog?.earnings?.total || 3000)}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-500 block">शुद्ध</span>
+                  <span className="font-bold font-mono text-sky-600">{formatCurrency(auraLog?.netProfit || 2080)}</span>
                 </div>
               </div>
-            </div>
 
-            {/* Quick Actions */}
-            <div className="flex items-center justify-between pt-2 border-t border-outline/10 text-xs">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-lg text-xs gap-1 border-outline/20 font-bold"
-                onClick={() => setSelectedProofLog(auraLog || null)}
-              >
-                <Camera className="w-3.5 h-3.5 text-primary" /> Proofs (2)
-              </Button>
-              <div className="flex items-center gap-1.5">
-                <Link href="/dashboard/challans">
-                  <Badge className="bg-rose-500/15 text-rose-600 border border-rose-500/20 font-bold cursor-pointer text-[10px]">
-                    1 Challan (₹1,000)
-                  </Badge>
-                </Link>
+              <div className="flex items-center justify-between text-xs pt-1">
+                <span className="text-slate-500 font-semibold">दैनिक किराया देय: ₹700</span>
                 <Link href="/dashboard/daily-logs">
-                  <Button size="sm" variant="ghost" className="h-8 text-xs font-bold">
-                    Details →
+                  <Button size="sm" variant="outline" className="h-7 text-xs font-bold border-slate-200 dark:border-slate-700 cursor-pointer">
+                    शिफ्ट लॉग देखें
                   </Button>
                 </Link>
               </div>
             </div>
+
           </div>
+
         </div>
-      </div>
+      )}
 
-      {/* 5. Today's Shifts Summary Table */}
-      <div className="bg-surface rounded-2xl border border-outline/10 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-outline/10 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-on-surface">Recent Shift Logs</h2>
-            <p className="text-xs text-on-surface-variant font-medium">Daily meter runs and verified platform revenue</p>
-          </div>
-          <Link href="/dashboard/daily-logs">
-            <Button variant="ghost" size="sm" className="text-xs font-bold text-primary hover:bg-surface-container-high">
-              View All Logs →
-            </Button>
-          </Link>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-surface-container-low/60 border-b border-outline/10">
-              <tr>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider">Date & Vehicle</th>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider">Distance</th>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider">Earnings</th>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider">Expenses</th>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider">Net Profit</th>
-                <th className="px-4 py-3 font-bold uppercase text-[11px] text-on-surface-variant/70 tracking-wider text-right w-36">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline/10">
-              {dailyLogs.slice(0, 5).map((log) => {
-                const proofCount = (log.screenshots?.general?.length || 0) + (log.screenshots?.rapido ? 1 : 0) + (log.screenshots?.ola ? 1 : 0) + (log.screenshots?.uber ? 1 : 0)
-                return (
-                  <tr key={log._id || `${log.vehiclePlate}_${log.date}`} className="hover:bg-surface-container-low/40 transition-colors">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="font-bold text-on-surface text-sm">
-                        {log.date ? format(new Date(log.date), 'dd MMM yyyy') : 'Today'}
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="font-mono font-bold text-xs text-primary">{log.vehiclePlate}</span>
-                        <span className="text-on-surface-variant/40">·</span>
-                        <span className="text-on-surface-variant font-medium text-xs">{log.driverName}</span>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="font-mono font-bold text-sm text-on-surface">{log.totalKm} KM</div>
-                      <div className="text-[11px] font-mono text-on-surface-variant/70 mt-0.5">
-                        {log.startKm?.toLocaleString()} → {log.endKm?.toLocaleString()}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <div className="font-mono font-bold text-sm text-emerald-600">
-                        {formatCurrency(log.earnings?.total || 0)}
-                      </div>
-                      <div className="flex flex-wrap gap-x-2 text-[11px] text-on-surface-variant/80 mt-0.5">
-                        {log.earnings?.ola ? <span>Ola ₹{log.earnings.ola}</span> : null}
-                        {log.earnings?.uber ? <span>Uber ₹{log.earnings.uber}</span> : null}
-                        {log.earnings?.rapido ? <span>Rapido ₹{log.earnings.rapido}</span> : null}
-                        {log.earnings?.offline ? <span>Cash ₹{log.earnings.offline}</span> : null}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5">
-                      <div className="font-mono font-bold text-sm text-rose-600">
-                        {formatCurrency(log.expenses?.total || 0)}
-                      </div>
-                      <div className="flex flex-wrap gap-x-2 text-[11px] text-on-surface-variant/80 mt-0.5">
-                        {log.expenses?.cng ? <span>CNG ₹{log.expenses.cng}</span> : null}
-                        {log.expenses?.puncture ? <span className="text-rose-600 font-semibold">Puncture ₹{log.expenses.puncture}</span> : null}
-                        {log.expenses?.toll ? <span>Toll ₹{log.expenses.toll}</span> : null}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="font-mono font-bold text-sm text-primary">
-                        {formatCurrency(log.netProfit || 0)}
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[11px] font-mono text-on-surface-variant/70">₹{log.profitPerKm || 0}/KM</span>
-                        {log.targetAchieved && (
-                          <Badge className="bg-emerald-500/15 text-emerald-600 text-[9px] font-bold border-0 px-1.5 py-0">
-                            Met ✓
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {proofCount > 0 && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setSelectedProofLog(log)}
-                            className="h-8 px-2.5 rounded-lg border-outline/20 font-bold text-xs gap-1 hover:bg-primary/5 hover:text-primary"
-                          >
-                            <Camera className="h-3.5 w-3.5 text-primary" />
-                            Proofs ({proofCount})
-                          </Button>
-                        )}
-                        <Link href="/dashboard/daily-logs">
-                          <Button size="sm" variant="ghost" className="h-8 px-2 rounded-lg text-xs font-bold">
-                            View →
-                          </Button>
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 6. Quick Operations Navigation Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Link href="/dashboard/daily-logs" className="bg-surface rounded-2xl p-4 border border-outline/10 shadow-sm hover:border-primary/40 transition-all flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Gauge className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-bold text-xs text-on-surface">Daily Runs & P&L</p>
-            <p className="text-[10px] text-on-surface-variant font-medium">Log meter runs & income</p>
-          </div>
-        </Link>
-
-        <Link href="/dashboard/challans" className="bg-surface rounded-2xl p-4 border border-outline/10 shadow-sm hover:border-rose-500/40 transition-all flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-bold text-xs text-on-surface">Traffic Challans</p>
-            <p className="text-[10px] text-on-surface-variant font-medium">{pendingChallans.length} fines pending</p>
-          </div>
-        </Link>
-
-        <Link href="/dashboard/vehicles" className="bg-surface rounded-2xl p-4 border border-outline/10 shadow-sm hover:border-indigo-500/40 transition-all flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
-            <Car className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-bold text-xs text-on-surface">Vehicle Fleet</p>
-            <p className="text-[10px] text-on-surface-variant font-medium">2 Active cabs</p>
-          </div>
-        </Link>
-
-        <Link href="/dashboard/documents" className="bg-surface rounded-2xl p-4 border border-outline/10 shadow-sm hover:border-emerald-500/40 transition-all flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-bold text-xs text-on-surface">Fleet Documents</p>
-            <p className="text-[10px] text-on-surface-variant font-medium">RC, Insurance, Permits</p>
-          </div>
-        </Link>
-      </div>
-
-      {/* 7. Income Proof Lightbox Dialog */}
-      <Dialog open={!!selectedProofLog} onOpenChange={(open) => !open && setSelectedProofLog(null)}>
-        <DialogContent className="max-w-3xl rounded-3xl p-6 bg-surface border border-outline/10 max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                <Camera className="w-5 h-5" />
-              </div>
-              <div>
-                <DialogTitle className="text-xl font-bold text-on-surface">
-                  Income Screenshots: {selectedProofLog?.vehiclePlate}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-on-surface-variant font-medium">
-                  Driver: {selectedProofLog?.driverName} · Date: {selectedProofLog?.date} · Gross Revenue: {formatCurrency(selectedProofLog?.earnings?.total || 0)}
-                </DialogDescription>
-              </div>
+      {/* 5. DAIRY & VAULT QUICK JUMP SECTIONS */}
+      {activeVertical === 'dairy' && (
+        <div className="space-y-4 pt-2">
+          <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-md p-5 space-y-3">
+            <h3 className="font-black text-base text-emerald-950 dark:text-emerald-200 flex items-center gap-2">
+              <Milk className="w-5 h-5 text-emerald-600" />
+              डेयरी फार्मिंग ऑपरेशन्स (2 भैंसें + 2 कटड़ी)
+            </h3>
+            <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+              सौरभ सिंह परमार के साथ 50/50 पार्टनरशिप। ₹2 लाख पूंजी, दूध बहीखाता व चारा खर्च का पूरा हिसाब।
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              <Link href="/dashboard/dairy-farming/ledger">
+                <Button className="h-9 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 cursor-pointer">
+                  दूध व खर्च खाता खोलें <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+              <Link href="/dashboard/dairy-farming/setup">
+                <Button variant="outline" className="h-9 rounded-md text-xs font-bold border-emerald-300 text-emerald-800 dark:border-emerald-700 dark:text-emerald-200 cursor-pointer">
+                  पशु व पूंजी संरचना
+                </Button>
+              </Link>
+              <Link href="/dashboard/dairy-farming/targets">
+                <Button variant="outline" className="h-9 rounded-md text-xs font-bold border-emerald-300 text-emerald-800 dark:border-emerald-700 dark:text-emerald-200 cursor-pointer">
+                  वार्षिक लक्ष्य
+                </Button>
+              </Link>
             </div>
-          </DialogHeader>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-            {selectedProofLog?.screenshots?.rapido && (
-              <div className="rounded-2xl border border-outline/10 overflow-hidden bg-surface-container-low p-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-on-surface">Rapido Income</span>
-                    <Badge className="bg-amber-500/15 text-amber-700 font-mono text-[10px] font-bold">₹{selectedProofLog.earnings.rapido}</Badge>
-                  </div>
-                  <img
-                    src={selectedProofLog.screenshots.rapido}
-                    alt="Rapido Screenshot"
-                    className="w-full h-52 object-cover rounded-xl border border-outline/5"
-                  />
-                </div>
-                <p className="text-[10px] text-center text-on-surface-variant/60 font-medium mt-2">Verified Shift Earnings</p>
-              </div>
-            )}
-            {selectedProofLog?.screenshots?.ola && (
-              <div className="rounded-2xl border border-outline/10 overflow-hidden bg-surface-container-low p-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-on-surface">Ola Driver Partner</span>
-                    <Badge className="bg-emerald-500/15 text-emerald-700 font-mono text-[10px] font-bold">₹{selectedProofLog.earnings.ola}</Badge>
-                  </div>
-                  <img
-                    src={selectedProofLog.screenshots.ola}
-                    alt="Ola Screenshot"
-                    className="w-full h-52 object-cover rounded-xl border border-outline/5"
-                  />
-                </div>
-                <p className="text-[10px] text-center text-on-surface-variant/60 font-medium mt-2">Verified Shift Earnings</p>
-              </div>
-            )}
-            {selectedProofLog?.screenshots?.uber && (
-              <div className="rounded-2xl border border-outline/10 overflow-hidden bg-surface-container-low p-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs font-bold text-on-surface">Uber Driver</span>
-                    <Badge className="bg-slate-900 text-white font-mono text-[10px] font-bold">₹{selectedProofLog.earnings.uber}</Badge>
-                  </div>
-                  <img
-                    src={selectedProofLog.screenshots.uber}
-                    alt="Uber Screenshot"
-                    className="w-full h-52 object-cover rounded-xl border border-outline/5"
-                  />
-                </div>
-                <p className="text-[10px] text-center text-on-surface-variant/60 font-medium mt-2">Verified Shift Earnings</p>
-              </div>
-            )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </div>
+      )}
+
+      {activeVertical === 'family' && (
+        <div className="space-y-4 pt-2">
+          <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-md p-5 space-y-3">
+            <h3 className="font-black text-base text-blue-950 dark:text-blue-200 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-blue-600" />
+              पारिवारिक दस्तावेज़ प्रबंधन (Family Vault)
+            </h3>
+            <p className="text-xs text-blue-800 dark:text-blue-300 font-medium">
+              परिवार के सभी सदस्यों (Father, Mother, Myself, Sister, Brother), घर, जमीन व प्रॉपर्टी के कागजातों का क्लाउड लॉकर।
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              <Link href="/dashboard/family/documents">
+                <Button className="h-9 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 cursor-pointer">
+                  फैमिली वॉल्ट खोलें <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeVertical === 'expenses' && (
+        <div className="space-y-4 pt-2">
+          <div className="bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/60 rounded-md p-5 space-y-3">
+            <h3 className="font-black text-base text-teal-950 dark:text-teal-200 flex items-center gap-2">
+              <Home className="w-5 h-5 text-teal-600" />
+              मासिक घरेलू खर्च (Monthly Home Expenses)
+            </h3>
+            <p className="text-xs text-teal-800 dark:text-teal-300 font-medium">
+              महीने का राशन, सब्जी, बिजली बिल, गैस सिलेंडर, दूध व फुटकर घरेलू खर्चों का स्वचालित बहीखाता।
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              <Link href="/dashboard/family/expenses">
+                <Button className="h-9 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-1.5 cursor-pointer">
+                  घरेलू खर्च बहीखाता खोलें <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeVertical === 'kitchen' && (
+        <div className="space-y-4 pt-2">
+          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-md p-5 space-y-3">
+            <h3 className="font-black text-base text-amber-950 dark:text-amber-200 flex items-center gap-2">
+              <UtensilsCrossed className="w-5 h-5 text-amber-600" />
+              क्लाउड किचन व फ़ूड बिजनेस
+            </h3>
+            <p className="text-xs text-amber-800 dark:text-amber-300 font-medium">
+              क्लाउड किचन बिजनेस मॉडल, पनीर टिक्का व ग्रेवी रेसिपीज और कमर्शियल किचन इक्विपमेंट।
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              <Link href="/dashboard/food-recipe">
+                <Button className="h-9 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 cursor-pointer">
+                  रेसिपी कैलकुलेटर खोलें <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+              <Link href="/dashboard/cloud-kitchen/business">
+                <Button variant="outline" className="h-9 rounded-md text-xs font-bold border-amber-300 text-amber-800 dark:border-amber-700 dark:text-amber-200 cursor-pointer">
+                  बिजनेस आइडिया
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeVertical === 'finance' && (
+        <div className="space-y-4 pt-2">
+          <div className="bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900/60 rounded-md p-5 space-y-3">
+            <h3 className="font-black text-base text-purple-950 dark:text-purple-200 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-purple-600" />
+              लोन, क्रेडिट कार्ड व वित्तीय लेजर
+            </h3>
+            <p className="text-xs text-purple-800 dark:text-purple-300 font-medium">
+              वाहन लोन, क्रेडिट कार्ड्स लिमिट, बिलिंग साइकिल व सम्पूर्ण वित्तीय लेजर।
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              <Link href="/dashboard/ledger">
+                <Button className="h-9 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs gap-1.5 cursor-pointer">
+                  लेजर देखें <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+              <Link href="/dashboard/loans">
+                <Button variant="outline" className="h-9 rounded-md text-xs font-bold border-purple-300 text-purple-800 dark:border-purple-700 dark:text-purple-200 cursor-pointer">
+                  लोन ट्रैकर
+                </Button>
+              </Link>
+              <Link href="/dashboard/credit-cards">
+                <Button variant="outline" className="h-9 rounded-md text-xs font-bold border-purple-300 text-purple-800 dark:border-purple-700 dark:text-purple-200 cursor-pointer">
+                  क्रेडिट कार्ड्स
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
