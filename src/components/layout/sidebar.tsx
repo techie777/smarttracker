@@ -390,73 +390,43 @@ export function Sidebar() {
         "lg:left-0 lg:right-auto lg:w-72 lg:translate-x-0 lg:border-r lg:border-l-0 lg:shadow-xs"
       )}>
         
-        {/* 1. Header & User Identity Card */}
-        <div className="p-4 border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-3 shrink-0">
-          
-          {/* Top Logo & Mobile Close Button */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className={cn(
-                "h-8 w-8 rounded-md flex items-center justify-center text-white font-black text-sm shadow-xs",
-                isMilkVendor ? "bg-gradient-to-tr from-emerald-600 to-teal-500" :
-                isCabVendor ? "bg-gradient-to-tr from-sky-600 to-blue-500" :
-                "bg-gradient-to-tr from-primary to-purple-600"
-              )}>
-                {isMilkVendor ? '🥛' : isCabVendor ? '🚖' : 'ST'}
-              </div>
-              <div>
-                <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight leading-none block">
+        {/* 1. Header (Single Clean Brand & Portal Title - No Dual Header) */}
+        <div className="h-14 sm:h-16 px-4 border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className={cn(
+              "h-8 w-8 rounded-md flex items-center justify-center text-white font-black text-sm shadow-xs shrink-0",
+              isMilkVendor ? "bg-gradient-to-tr from-emerald-600 to-teal-500" :
+              isCabVendor ? "bg-gradient-to-tr from-sky-600 to-blue-500" :
+              "bg-gradient-to-tr from-primary to-purple-600"
+            )}>
+              {isMilkVendor ? '🥛' : isCabVendor ? '🚖' : 'ST'}
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-black text-slate-900 dark:text-white tracking-tight leading-none">
                   SmartTracker
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {isAdmin ? 'Master Portal' : isCabVendor ? 'Cab Fleet Portal' : isMilkVendor ? 'डेयरी फार्म पोर्टल' : 'Family Portal'}
+                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                  {isAdmin ? 'एडमिन' : isMilkVendor ? 'मिल्क' : isCabVendor ? 'कैब' : 'होम'}
                 </span>
               </div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mt-0.5">
+                {isAdmin ? 'Master Portal' : isCabVendor ? 'Cab Fleet Portal' : isMilkVendor ? 'डेयरी फार्म पोर्टल' : 'Family Portal'}
+              </span>
             </div>
-
-            {/* Close Button on Mobile Drawer */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden h-8 w-8 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-              aria-label="Close menu"
-            >
-              <X className="w-4 h-4" />
-            </Button>
           </div>
 
-          {/* User Profile Micro-Card */}
-          <div className="bg-white dark:bg-slate-850 p-2.5 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className={cn(
-                "h-9 w-9 rounded-md flex items-center justify-center font-black text-xs text-white shadow-xs shrink-0",
-                isMilkVendor ? "bg-emerald-600" : isCabVendor ? "bg-sky-600" : "bg-primary"
-              )}>
-                {initials}
-              </div>
-              <div className="min-w-0">
-                <span className="text-xs font-black text-slate-900 dark:text-white truncate block">
-                  {userName}
-                </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
-                  {isMilkVendor ? 'ID: MLK-2026-SP' : isCabVendor ? 'वाहन: Swift Dzire' : 'सुपर एडमिन'}
-                </span>
-              </div>
-            </div>
-
-            <Badge className={cn(
-              "text-[9px] font-extrabold border-0 px-2 py-0.5 rounded shrink-0",
-              isAdmin ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300" :
-              isCabVendor ? "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300" :
-              isMilkVendor ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" :
-              "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-            )}>
-              {isAdmin ? 'एडमिन' : isCabVendor ? 'कैब वेंडर' : isMilkVendor ? 'मिल्क वेंडर' : 'होम'}
-            </Badge>
-          </div>
-
+          {/* Close Button on Mobile Drawer */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden h-8 w-8 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </Button>
         </div>
 
         {/* 2. Menu Navigation Options */}
@@ -534,25 +504,58 @@ export function Sidebar() {
 
         </div>
 
-        {/* 3. Footer: सपोर्ट व लॉगआउट */}
+        {/* 3. Footer: यूजर प्रोफाइल, सपोर्ट व लॉगआउट */}
         <div className="p-3 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 space-y-2 shrink-0">
-          <Link
-            href="/dashboard/support"
-            onClick={() => setSidebarOpen(false)}
-            className="flex items-center gap-2.5 px-3 py-2 rounded-md transition-all text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-primary text-xs font-bold"
-          >
-            <LifeBuoy className="w-4 h-4 text-slate-400" />
-            <span>हेल्प व सपोर्ट (Support)</span>
-          </Link>
           
-          <button
-            type="button"
-            onClick={() => setShowLogoutConfirm(true)}
-            className="w-full bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-black py-2.5 px-3 rounded-md flex items-center justify-center gap-2 transition-all border border-rose-200/80 dark:border-rose-900/50 text-xs cursor-pointer active:scale-98"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>लॉगआउट (Sign Out)</span>
-          </button>
+          {/* User Profile Micro-Card in Footer */}
+          <div className="bg-white dark:bg-slate-850 p-2 rounded-md border border-slate-200/90 dark:border-slate-800 flex items-center justify-between shadow-2xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className={cn(
+                "h-8 w-8 rounded-md flex items-center justify-center font-black text-xs text-white shadow-xs shrink-0",
+                isMilkVendor ? "bg-emerald-600" : isCabVendor ? "bg-sky-600" : "bg-primary"
+              )}>
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-black text-slate-900 dark:text-white truncate block">
+                  {userName}
+                </span>
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                  {isMilkVendor ? 'ID: MLK-2026-SP' : isCabVendor ? 'वाहन: Swift Dzire' : 'सुपर एडमिन'}
+                </span>
+              </div>
+            </div>
+
+            <Badge className={cn(
+              "text-[9px] font-extrabold border-0 px-2 py-0.5 rounded shrink-0",
+              isAdmin ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300" :
+              isCabVendor ? "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300" :
+              isMilkVendor ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" :
+              "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            )}>
+              {isAdmin ? 'एडमिन' : isCabVendor ? 'कैब' : isMilkVendor ? 'वेंडर' : 'होम'}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2 pt-0.5">
+            <Link
+              href="/dashboard/support"
+              onClick={() => setSidebarOpen(false)}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-primary text-xs font-bold transition-all border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-850"
+            >
+              <LifeBuoy className="w-3.5 h-3.5 text-slate-400" />
+              <span>सपोर्ट</span>
+            </Link>
+            
+            <button
+              type="button"
+              onClick={() => setShowLogoutConfirm(true)}
+              className="flex-1 bg-rose-50 hover:bg-rose-100/80 dark:bg-rose-950/30 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-bold py-2 px-2 rounded-md flex items-center justify-center gap-1.5 transition-all border border-rose-200/80 dark:border-rose-900/50 text-xs cursor-pointer active:scale-98"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>लॉगआउट</span>
+            </button>
+          </div>
         </div>
 
       </aside>
