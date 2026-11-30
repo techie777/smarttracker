@@ -272,7 +272,7 @@ export default function DailyLogsPage() {
     other: '',
     otherNote: '',
     dailyTarget: '2000',
-    dailyRent: '700',
+    dailyRent: '465',
     screenshotRapido: '',
     screenshotOla: '',
     screenshotUber: '',
@@ -507,7 +507,7 @@ export default function DailyLogsPage() {
           otherNote: formData.otherNote
         },
         dailyTarget: Number(formData.dailyTarget) || 2000,
-        dailyRent: Number(formData.dailyRent) || 700,
+        dailyRent: Number(formData.dailyRent) || 465,
         notes: formData.notes
       }
 
@@ -534,7 +534,7 @@ export default function DailyLogsPage() {
         other: '',
         otherNote: '',
         dailyTarget: '2000',
-        dailyRent: '700',
+        dailyRent: '465',
         screenshotRapido: '',
         screenshotOla: '',
         screenshotUber: '',
@@ -568,7 +568,7 @@ export default function DailyLogsPage() {
     const totExp = c + p + m + t + pass + oth
 
     const net = totEarn - totExp
-    const rent = Number(formData.dailyRent) || 700
+    const rent = Number(formData.dailyRent) || 465
     const netAfterRent = net - rent
     const target = Number(formData.dailyTarget) || 2000
 

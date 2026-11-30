@@ -291,7 +291,7 @@ function DriversContent() {
                       <Label className="text-xs font-bold uppercase tracking-wider text-slate-400">Daily Rent (₹)</Label>
                       <Input 
                         type="number"
-                        placeholder="700"
+                        placeholder="465"
                         value={formData.dailyRent} 
                         onChange={(e) => setFormData({ ...formData, dailyRent: e.target.value })} 
                         className="rounded-xl h-12 bg-white font-bold text-primary" 
@@ -496,7 +496,7 @@ function DriversContent() {
                     <Label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Daily Rent (₹)</Label>
                     <Input 
                       type="number"
-                      placeholder="700"
+                      placeholder="465"
                       value={editingDriver.profile?.dailyRent || ''} 
                       onChange={(e) => setEditingDriver({ 
                         ...editingDriver, 
@@ -659,11 +659,11 @@ function DriversContent() {
                           <div className="flex items-center gap-3">
                             <div>
                               <span className="text-[10px] uppercase font-bold text-on-surface-variant/60">Target</span>
-                              <p className="font-mono font-bold text-xs text-amber-600">₹{driver.profile?.dailyTarget || 2500}/day</p>
+                              <p className="font-mono font-bold text-xs text-amber-600">₹{driver.profile?.dailyTarget || 2000}/day</p>
                             </div>
                             <div className="pl-3 border-l border-outline/10">
                               <span className="text-[10px] uppercase font-bold text-on-surface-variant/60">Rent</span>
-                              <p className="font-mono font-bold text-xs text-emerald-600">₹{driver.profile?.dailyRent || 700}/day</p>
+                              <p className="font-mono font-bold text-xs text-emerald-600">₹{driver.profile?.dailyRent || 465}/day</p>
                             </div>
                           </div>
                         </td>

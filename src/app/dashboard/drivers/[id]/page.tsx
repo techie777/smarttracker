@@ -57,8 +57,8 @@ export default function DriverProfilePage() {
           type: 'Commercial Cab',
           currentKm: 54305,
           startKm: 54120,
-          dailyRent: 700,
-          dailyTarget: 2500,
+          dailyRent: 465,
+          dailyTarget: 2000,
           photoUrl: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?q=80&w=1200&auto=format&fit=crop'
         },
         todayMetrics: {
@@ -158,8 +158,8 @@ export default function DriverProfilePage() {
           type: 'Commercial Cab',
           currentKm: 72642,
           startKm: 72450,
-          dailyRent: 700,
-          dailyTarget: 2500,
+          dailyRent: 465,
+          dailyTarget: 2000,
           photoUrl: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?q=80&w=1200&auto=format&fit=crop'
         },
         todayMetrics: {

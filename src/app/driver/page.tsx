@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { 
   Car, DollarSign, Calendar, TrendingUp, User, FileText, Settings, ShieldCheck, FileCheck,
-  Wallet, ChevronRight, AlertCircle, CheckCircle, History, LogOut, Calculator,
+  Wallet, ChevronRight, ChevronLeft, AlertCircle, CheckCircle, History, LogOut, Calculator,
   Camera, Landmark, Info, FileSearch, Ruler, RefreshCw, PlusCircle, 
   CreditCard, Upload, Download, Eye, X, FileMinus, Fingerprint, LucideIcon, Phone, Mail,
   Gauge, ShieldAlert, AlertTriangle, ExternalLink, Fuel, Wrench, Image as ImageIcon,
@@ -23,7 +23,7 @@ import { useSyncRegistry } from '@/hooks/use-sync'
 import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isFuture, isSameDay, subDays, parseISO } from 'date-fns'
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isFuture, isSameDay, subDays, addDays, parseISO } from 'date-fns'
 import {
   Dialog,
   DialogContent,
@@ -238,6 +238,7 @@ export default function DriverPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [ledgerTab, setLedgerTab] = useState<'daily' | 'monthly'>('daily')
   const [driverData, setDriverData] = useState<any>(null)
+  const [viewDate, setViewDate] = useState<Date>(new Date())
 
   // Vehicle Service Book Records
   const [serviceRecords, setServiceRecords] = useState<any[]>([
@@ -715,7 +716,8 @@ export default function DriverPage() {
     } catch (e) { console.error(e) } finally { setUploadingDoc(null) }
   }
 
-  const openDailyShiftModal = () => {
+  const openDailyShiftModal = (targetDateStr?: string | React.MouseEvent | any) => {
+    const chosenDateStr = (typeof targetDateStr === 'string' && targetDateStr) ? targetDateStr : format(viewDate, 'yyyy-MM-dd')
     // Robustly sort all logs to find the most recent shift with endKm
     const allLogs = [...(driverData?.dailyLogs || [])].sort((a: any, b: any) => {
       const timeB = new Date(b.date || b.createdAt || 0).getTime()
@@ -729,28 +731,58 @@ export default function DriverPage() {
           ? String(driverData.vehicle.currentOdometer) 
           : (driverData?.vehicle?.baseReading ? String(driverData.vehicle.baseReading) : ''))
 
-    setDailyShiftForm({
-      date: format(new Date(), 'yyyy-MM-dd'),
-      startKm: defaultStart,
-      endKm: '',
-      rapido: '',
-      ola: '',
-      uber: '',
-      offline: '',
-      cng: '',
-      puncture: '',
-      maintenance: '',
-      toll: '',
-      driverPass: '',
-      other: '',
-      otherNote: '',
-      screenshotRapido: '',
-      screenshotOla: '',
-      screenshotUber: '',
-      notes: '',
-      isOffDuty: false,
-      offDutyReason: 'निजी अवकाश (Personal Leave)'
+    const existingLog = (driverData?.dailyLogs || []).find((l: any) => {
+      if (!l.date) return false
+      return l.date === chosenDateStr || l.date.startsWith(chosenDateStr)
     })
+
+    if (existingLog) {
+      setDailyShiftForm({
+        date: chosenDateStr,
+        startKm: String(existingLog.startKm ?? defaultStart),
+        endKm: String(existingLog.endKm ?? ''),
+        rapido: String(existingLog.earnings?.rapido ?? ''),
+        ola: String(existingLog.earnings?.ola ?? ''),
+        uber: String(existingLog.earnings?.uber ?? ''),
+        offline: String(existingLog.earnings?.offline ?? ''),
+        cng: String(existingLog.expenses?.cng ?? ''),
+        puncture: String(existingLog.expenses?.puncture ?? ''),
+        maintenance: String(existingLog.expenses?.maintenance ?? ''),
+        toll: String(existingLog.expenses?.toll ?? ''),
+        driverPass: String(existingLog.expenses?.driverPass ?? ''),
+        other: String(existingLog.expenses?.other ?? ''),
+        otherNote: existingLog.expenses?.otherNote || '',
+        screenshotRapido: existingLog.screenshots?.rapido || '',
+        screenshotOla: existingLog.screenshots?.ola || '',
+        screenshotUber: existingLog.screenshots?.uber || '',
+        notes: existingLog.notes || '',
+        isOffDuty: Boolean(existingLog.isOffDuty),
+        offDutyReason: existingLog.offDutyReason || 'निजी अवकाश (Personal Leave)'
+      })
+    } else {
+      setDailyShiftForm({
+        date: chosenDateStr,
+        startKm: defaultStart,
+        endKm: '',
+        rapido: '',
+        ola: '',
+        uber: '',
+        offline: '',
+        cng: '',
+        puncture: '',
+        maintenance: '',
+        toll: '',
+        driverPass: '',
+        other: '',
+        otherNote: '',
+        screenshotRapido: '',
+        screenshotOla: '',
+        screenshotUber: '',
+        notes: '',
+        isOffDuty: false,
+        offDutyReason: 'निजी अवकाश (Personal Leave)'
+      })
+    }
     setShowSyncLog(true)
   }
 
@@ -820,7 +852,7 @@ export default function DriverPage() {
           otherNote: dailyShiftForm.otherNote
         },
         dailyTarget: shiftTarget,
-        dailyRent: driverData?.vehicle?.dailyRent || 700,
+        dailyRent: 465,
         notes: dailyShiftForm.notes
       }
 
@@ -1007,9 +1039,11 @@ export default function DriverPage() {
       end: endOfMonth(new Date(selectedYear, selectedMonth)) 
     })
     
-    const dailyRent = Number(driverData?.vehicle?.dailyRent) || 
-                       Number(driverData?.profile?.profile?.dailyRent) || 
-                       Number(driverData?.profile?.dailyRent) || 465
+    const rawRent = Number(driverData?.vehicle?.dailyRent) || 
+                    Number(driverData?.profile?.profile?.dailyRent) || 
+                    Number(driverData?.profile?.dailyRent) || 465
+    // Dainik car EMI: 465rs not 700
+    const dailyRent = (rawRent === 700 || !rawRent) ? 465 : rawRent
     const monthlyEmi = Number(driverData?.loan?.monthlyEmi) || 0
     
     let totalPaid = 0
@@ -1201,6 +1235,129 @@ export default function DriverPage() {
     : (todayEarning > 0 ? Math.max(0, todayEarning - todayCng) : 0);
   const todayKm = Number(todayLog?.totalKm || 0);
 
+  // Date Navigator State & Computed Values for Navigated Date (Defaults to Today)
+  const viewDateStr = format(viewDate, 'yyyy-MM-dd');
+  const isViewingToday = isSameDay(viewDate, new Date());
+
+  const viewLog = (driverData?.dailyLogs || []).find((l: any) => {
+    if (!l.date) return false;
+    return l.date === viewDateStr || l.date.startsWith(viewDateStr);
+  });
+
+  const rawViewEarning = viewLog?.earnings?.total 
+    ?? (driverData?.earnings || []).find((e: any) => {
+        try {
+          const d = e.date instanceof Date ? e.date : new Date(e.date);
+          return format(d, 'yyyy-MM-dd') === viewDateStr;
+        } catch { return false; }
+      })?.amount;
+
+  const viewEarning = rawViewEarning !== undefined && rawViewEarning !== null
+    ? Number(rawViewEarning)
+    : (viewLog ? (Number(viewLog.earnings?.total) || 0) : 0);
+
+  const viewCng = Number(viewLog?.expenses?.cng ?? viewLog?.expenses?.total ?? 0);
+  const viewNet = viewLog?.netProfit !== undefined
+    ? Number(viewLog.netProfit)
+    : (viewEarning > 0 ? Math.max(0, viewEarning - viewCng) : 0);
+  const viewKm = Number(viewLog?.totalKm || 0);
+
+  const viewPayment = (driverData?.collections || []).find((c: any) => {
+    try {
+      const d = c.date instanceof Date ? c.date : new Date(c.date);
+      return format(d, 'yyyy-MM-dd') === viewDateStr;
+    } catch { return false; }
+  });
+  const isViewDatePaid = viewPayment?.status === 'paid' || (Number(viewPayment?.amount) >= dailyRent);
+
+  const handlePrevDay = () => setViewDate(prev => subDays(prev, 1));
+  const handleNextDay = () => setViewDate(prev => isSameDay(prev, new Date()) ? prev : addDays(prev, 1));
+  const handleToday = () => setViewDate(new Date());
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.value) {
+      const selected = parseISO(e.target.value);
+      if (!isNaN(selected.getTime())) {
+        setViewDate(selected);
+      }
+    }
+  };
+
+  const renderDateNavigator = (variant: 'card' | 'banner' = 'card') => (
+    <div className={cn(
+      "rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3",
+      variant === 'banner' ? "bg-white/95 backdrop-blur-xs" : "bg-white"
+    )}>
+      {/* Back / Today / Next Controls */}
+      <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg w-full sm:w-auto justify-between sm:justify-start">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handlePrevDay}
+          className="h-8 px-2.5 rounded-md text-xs font-bold text-slate-700 hover:bg-white hover:shadow-2xs cursor-pointer gap-1"
+          title="पिछला दिन देखें"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span>पिछला दिन</span>
+        </Button>
+        <Button
+          type="button"
+          variant={isViewingToday ? "default" : "outline"}
+          size="sm"
+          onClick={handleToday}
+          className={cn(
+            "h-8 px-3 rounded-md text-xs font-black cursor-pointer transition-all",
+            isViewingToday ? "bg-primary text-white shadow-2xs" : "bg-white text-slate-700 hover:bg-slate-50 border-slate-200"
+          )}
+        >
+          आज (Today)
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleNextDay}
+          disabled={isViewingToday}
+          className="h-8 px-2.5 rounded-md text-xs font-bold text-slate-700 hover:bg-white hover:shadow-2xs cursor-pointer gap-1 disabled:opacity-40"
+          title="अगला दिन देखें"
+        >
+          <span>अगला दिन</span>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+
+      {/* Date Indicator and Direct Date Selector */}
+      <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
+        <div className="flex items-center gap-2">
+          <Calendar className="h-4 w-4 text-primary shrink-0" />
+          <div className="text-left sm:text-right">
+            <p className="text-xs font-black text-slate-900 flex items-center gap-1 sm:justify-end">
+              <span>{formatDateDDMMYYYY(viewDate)}</span>
+              {isViewingToday ? (
+                <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">आज</span>
+              ) : (
+                <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">पुरानी तारीख</span>
+              )}
+            </p>
+            <p className="text-[10px] font-semibold text-slate-400">
+              {format(viewDate, 'eeee')} • {viewLog ? '✓ शिफ्ट दर्ज' : 'शिफ्ट बाकी है'}
+            </p>
+          </div>
+        </div>
+        <div className="relative shrink-0">
+          <input
+            type="date"
+            aria-label="Select Date"
+            max={format(new Date(), 'yyyy-MM-dd')}
+            value={viewDateStr}
+            onChange={handleDateChange}
+            className="h-8 text-xs font-bold border border-slate-200 rounded-lg px-2 bg-slate-50 text-slate-700 cursor-pointer hover:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   // 2. Week's Earning
   const logsWeekSum = myDailyLogs.reduce((acc: number, l: any) => {
     try {
@@ -1241,7 +1398,7 @@ export default function DriverPage() {
               </h3>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              दैनिक लक्ष्य: <strong className="text-slate-800 font-bold">₹2,000 / दिन</strong> • कार रेंट: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong>
+              प्रतिदिन निर्धारित कार EMI: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> (मासिक ₹13,950 EMI) • दैनिक लक्ष्य: <strong className="text-slate-800 font-bold">₹2,000 / दिन</strong>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
@@ -1467,11 +1624,11 @@ export default function DriverPage() {
                 👋 {getStandardGreeting()} {session?.user?.name || 'Vinay Dobre'}!
               </span>
               <span className="text-xs text-white/80 font-medium">
-                • {format(new Date(), 'eeee, d MMMM yyyy')}
+                • {format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {todayLog ? "आज की शिफ्ट दर्ज है! 🚀" : "आज का काम दर्ज करें 🚕"}
+              {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है! 🚀` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
             </h2>
             <p className="text-xs text-white/80 font-medium">
               गाड़ी: <strong className="text-white font-extrabold">{driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</strong> ({driverData?.vehicle?.make || 'Maruti'} {driverData?.vehicle?.model || 'Swift Dzire'})
@@ -1481,31 +1638,34 @@ export default function DriverPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Badge className={cn(
               "border-0 text-xs font-extrabold px-3 py-1.5 rounded-md shadow-xs",
-              todayLog ? "bg-emerald-400 text-emerald-950" : "bg-amber-400 text-amber-950"
+              viewLog ? "bg-emerald-400 text-emerald-950" : "bg-amber-400 text-amber-950"
             )}>
-              {todayLog ? "🟢 आज की शिफ्ट दर्ज ✓" : "⚡ शिफ्ट बाकी है"}
+              {viewLog ? `🟢 ${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज ✓` : "⚡ शिफ्ट बाकी है"}
             </Badge>
 
-            {/* Plus Button right after Shift Baki */}
+            {/* Shift Modal Button for Navigated Date */}
             <Button
-              onClick={openDailyShiftModal}
+              onClick={() => openDailyShiftModal(viewDateStr)}
               size="sm"
               className="h-8 rounded-md bg-white text-slate-900 hover:bg-slate-100 font-black text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all"
             >
               <Plus className="w-3.5 h-3.5 text-primary" />
-              <span>आज का काम दर्ज करें</span>
+              <span>{viewLog ? `${isViewingToday ? "आज" : "इस दिन"} का हिसाब अपडेट करें` : `+ ${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
             </Button>
           </div>
         </div>
       </div>
 
-      {/* 2. Top 3 Trending Earning Stat Cards (Today, Week, Month) */}
+      {/* Date Navigator Bar */}
+      {renderDateNavigator('card')}
+
+      {/* 2. Top 3 Trending Earning Stat Cards (Today / Navigated Date, Week, Month) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        {/* Today's Earning */}
+        {/* Selected Date's Earning */}
         <div className="bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50 border border-emerald-300/80 rounded-md p-4 sm:p-5 shadow-xs relative overflow-hidden hover:scale-[1.01] transition-all">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-black text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
-              <span className="text-base">💵</span> आज की कमाई (Today)
+              <span className="text-base">💵</span> {isViewingToday ? 'आज की कमाई (Today)' : `${formatDateDDMMYYYY(viewDate)} की कमाई`}
             </span>
             <div className="h-8 w-8 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
               <TrendingUp className="h-4 w-4" />
@@ -1513,17 +1673,17 @@ export default function DriverPage() {
           </div>
           <div className="space-y-1">
             <p className="text-2xl sm:text-3xl font-black text-emerald-700 tracking-tight">
-              ₹{todayEarning.toLocaleString('en-IN')}
+              ₹{viewEarning.toLocaleString('en-IN')}
             </p>
             <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-              {todayLog ? (
+              {viewLog ? (
                 <>
-                  <span>⚡ {todayKm} KM रन</span>
+                  <span>⚡ {viewKm} KM रन</span>
                   <span>•</span>
-                  <span>बचत: ₹{todayNet.toLocaleString('en-IN')}</span>
+                  <span>बचत: ₹{viewNet.toLocaleString('en-IN')}</span>
                 </>
               ) : (
-                <span>⚡ आज की शिफ्ट बाकी है</span>
+                <span>⚡ {isViewingToday ? 'आज' : 'इस दिन'} की शिफ्ट बाकी है</span>
               )}
             </p>
           </div>
@@ -1577,8 +1737,8 @@ export default function DriverPage() {
             ⛽
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">आज का CNG खर्च</p>
-            <p className="text-sm sm:text-base font-black text-slate-900">₹{todayCng.toLocaleString('en-IN')}</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">{isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} का CNG खर्च</p>
+            <p className="text-sm sm:text-base font-black text-slate-900">₹{viewCng.toLocaleString('en-IN')}</p>
           </div>
         </div>
 
@@ -1589,7 +1749,7 @@ export default function DriverPage() {
           <div>
             <p className="text-[10px] font-bold uppercase text-slate-400">दैनिक कार EMI</p>
             <p className="text-sm sm:text-base font-black text-slate-900">
-              ₹{dailyRent} <span className={cn("text-[10px] font-bold ml-1", isTodayPaid ? "text-emerald-600" : "text-amber-600")}>({isTodayPaid ? 'जमा ✓' : 'बाकी'})</span>
+              ₹465 <span className={cn("text-[10px] font-bold ml-1", isViewDatePaid ? "text-emerald-600" : "text-amber-600")}>({isViewDatePaid ? 'जमा ✓' : 'बाकी'})</span>
             </p>
           </div>
         </div>
@@ -1599,8 +1759,8 @@ export default function DriverPage() {
             📈
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">आज की शुद्ध बचत</p>
-            <p className="text-sm sm:text-base font-black text-emerald-600">₹{todayNet.toLocaleString('en-IN')}</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">{isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} की शुद्ध बचत</p>
+            <p className="text-sm sm:text-base font-black text-emerald-600">₹{viewNet.toLocaleString('en-IN')}</p>
           </div>
         </div>
 
@@ -1779,18 +1939,18 @@ export default function DriverPage() {
 
       {/* 5. Single Shift Action Card */}
       <div className="bg-white rounded-md border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
-        {todayLog ? (
+        {viewLog ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              {todayLog.isOffDuty ? (
+              {viewLog.isOffDuty ? (
                 <>
                   <div className="flex items-center gap-2">
                     <Badge className="bg-amber-100 text-amber-800 border-0 text-xs font-bold px-2.5 py-0.5">
-                      🏖️ आज छुट्टी / काम बंद दर्ज है (Holiday / Work Off)
+                      🏖️ {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} छुट्टी / काम बंद दर्ज है (Holiday / Work Off)
                     </Badge>
                   </div>
                   <h3 className="text-lg font-black text-slate-900">
-                    कारण: {todayLog.offDutyReason || 'अवकाश (Off Duty)'}
+                    कारण: {viewLog.offDutyReason || 'अवकाश (Off Duty)'}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
                     मीटर रन: 0 KM • प्लेटफ़ॉर्म कमाई: ₹0 (ऑफ ड्यूटी)
@@ -1800,23 +1960,23 @@ export default function DriverPage() {
                 <>
                   <div className="flex items-center gap-2">
                     <Badge className="bg-emerald-100 text-emerald-800 border-0 text-xs font-bold px-2.5 py-0.5">
-                      ✓ आज की शिफ्ट दर्ज है
+                      ✓ {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है
                     </Badge>
                     <span className="text-xs text-slate-400 font-medium">
-                      {todayLog.startKm} → {todayLog.endKm} KM ({todayLog.totalKm} KM)
+                      {viewLog.startKm} → {viewLog.endKm} KM ({viewLog.totalKm} KM)
                     </span>
                   </div>
                   <h3 className="text-lg font-black text-slate-900">
-                    कुल कमाई: ₹{todayLog.earnings?.total || 0} • खर्च: ₹{todayLog.expenses?.cng || 0}
+                    कुल कमाई: ₹{viewLog.earnings?.total || 0} • खर्च: ₹{viewLog.expenses?.cng || viewLog.expenses?.total || 0}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    शुद्ध लाभ: <strong className="text-emerald-600 font-bold">₹{todayLog.netProfit || 0}</strong> (Rapido, Ola, Uber, Offline)
+                    शुद्ध लाभ: <strong className="text-emerald-600 font-bold">₹{viewLog.netProfit || 0}</strong> (Rapido, Ola, Uber, Offline)
                   </p>
                 </>
               )}
             </div>
             <Button
-              onClick={openDailyShiftModal}
+              onClick={() => openDailyShiftModal(viewDateStr)}
               variant="outline"
               size="sm"
               className="h-10 rounded-xl border-slate-300 text-slate-700 hover:bg-slate-50 font-bold text-xs gap-1.5 cursor-pointer shrink-0"
@@ -1829,25 +1989,25 @@ export default function DriverPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Badge className="bg-amber-100 text-amber-800 border-0 text-xs font-bold px-2.5 py-0.5">
-                  ⚡ आज की शिफ्ट बाकी है
+                  ⚡ {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} की शिफ्ट बाकी है
                 </Badge>
                 <span className="text-xs text-slate-400 font-medium">
-                  आज का रन दर्ज करें
+                  {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} का रन दर्ज करें
                 </span>
               </div>
               <h3 className="text-lg font-black text-slate-900">
-                आज का मीटर रन व कमाई दर्ज करें
+                {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} का मीटर रन व कमाई दर्ज करें
               </h3>
               <p className="text-xs text-slate-500 font-medium">
                 स्टार्ट/एंड मीटर रीडिंग, ओला/उबर/रैपिडो कमाई व CNG खर्च का हिसाब 1 मिनट में दर्ज करें।
               </p>
             </div>
             <Button
-              onClick={openDailyShiftModal}
+              onClick={() => openDailyShiftModal(viewDateStr)}
               className="h-11 rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white font-bold text-xs gap-2 px-5 shadow-md shadow-primary/20 shrink-0 cursor-pointer active:scale-95 transition-all"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>आज का काम दर्ज करें 🚀</span>
+              <span>+ {isViewingToday ? 'आज' : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚀</span>
             </Button>
           </div>
         )}
@@ -1862,16 +2022,22 @@ export default function DriverPage() {
 
   const dailyRunView = (
     <div className="space-y-6">
-      {/* Today's Shift Card - Clean Light */}
+      {/* Date Navigator Bar */}
+      {renderDateNavigator('card')}
+
+      {/* Selected Date's Shift Card */}
       <Card className="rounded-2xl border border-slate-200/90 shadow-sm bg-white text-slate-800 p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className={cn("h-2.5 w-2.5 rounded-full", viewLog ? "bg-emerald-500" : "bg-amber-500 animate-pulse")} />
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Daily Running & Income Log</p>
+              <span className="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                {formatDateDDMMYYYY(viewDate)}
+              </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-              {todayLog ? "आज की शिफ्ट दर्ज है ✓" : "आज की शिफ्ट बाकी है (Pending)"}
+              {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है ✓` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट बाकी है (Pending)`}
             </h2>
             <p className="text-xs text-slate-500 font-medium">
               वाहन: <span className="text-slate-900 font-mono font-bold">{driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</span> ({driverData?.vehicle?.make || 'Maruti Suzuki'} {driverData?.vehicle?.model || 'Swift Dzire'})
@@ -1879,36 +2045,36 @@ export default function DriverPage() {
           </div>
 
           <Button
-            onClick={openDailyShiftModal}
-            className="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-11 px-5 shadow-md shadow-primary/20 shrink-0 text-xs"
+            onClick={() => openDailyShiftModal(viewDateStr)}
+            className="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-11 px-5 shadow-md shadow-primary/20 shrink-0 text-xs cursor-pointer active:scale-95 transition-all"
           >
             <PlusCircle className="h-4 w-4 mr-2" />
-            {todayLog ? 'आज का हिसाब अपडेट करें' : 'आज का काम दर्ज करें'}
+            {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का हिसाब अपडेट करें` : `+ ${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}
           </Button>
         </div>
 
-        {todayLog && (
+        {viewLog && (
           <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/60">
               <p className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Meter Run</p>
-              <p className="text-xl font-black text-slate-900 mt-1">{todayLog.totalKm} KM</p>
-              <p className="text-[10px] text-slate-500 font-mono mt-0.5">{todayLog.startKm} → {todayLog.endKm}</p>
+              <p className="text-xl font-black text-slate-900 mt-1">{viewLog.totalKm} KM</p>
+              <p className="text-[10px] text-slate-500 font-mono mt-0.5">{viewLog.startKm} → {viewLog.endKm}</p>
             </div>
             <div className="bg-emerald-50/60 p-4 rounded-xl border border-emerald-100">
               <p className="text-[10px] font-bold uppercase text-emerald-600 tracking-wider">Gross Earnings</p>
-              <p className="text-xl font-black text-emerald-700 mt-1">₹{todayLog.earnings?.total || 0}</p>
+              <p className="text-xl font-black text-emerald-700 mt-1">₹{Number(viewLog.earnings?.total || 0).toLocaleString('en-IN')}</p>
               <p className="text-[10px] text-emerald-600 mt-0.5">Rapido/Ola/Uber/Offline</p>
             </div>
             <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-100">
               <p className="text-[10px] font-bold uppercase text-rose-500 tracking-wider">Day Expenses</p>
-              <p className="text-xl font-black text-rose-700 mt-1">₹{todayLog.expenses?.total || 0}</p>
+              <p className="text-xl font-black text-rose-700 mt-1">₹{Number(viewLog.expenses?.total || viewLog.expenses?.cng || 0).toLocaleString('en-IN')}</p>
               <p className="text-[10px] text-rose-600 mt-0.5">CNG, Puncture, Toll</p>
             </div>
             <div className="bg-purple-50/60 p-4 rounded-xl border border-purple-100">
               <p className="text-[10px] font-bold uppercase text-purple-600 tracking-wider">Net Shift Profit</p>
-              <p className="text-xl font-black text-purple-700 mt-1">₹{todayLog.netProfit || 0}</p>
-              <Badge className={cn("border-0 text-[9px] font-bold uppercase mt-1", todayLog.targetAchieved ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700")}>
-                {todayLog.targetAchieved ? "लक्ष्य पूरा ✓" : "सामान्य"}
+              <p className="text-xl font-black text-purple-700 mt-1">₹{Number(viewLog.netProfit || 0).toLocaleString('en-IN')}</p>
+              <Badge className={cn("border-0 text-[9px] font-bold uppercase mt-1", viewLog.targetAchieved ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700")}>
+                {viewLog.targetAchieved ? "लक्ष्य पूरा ✓" : "सामान्य"}
               </Badge>
             </div>
           </div>

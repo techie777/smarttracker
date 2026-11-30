@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
         profile: {
           name: 'Vinay',
           phone: '9876543210',
-          dailyRent: 700,
+          dailyRent: 465,
           status: 'active'
         },
         createdAt: new Date()
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
         profile: {
           name: 'Aaryan',
           phone: '9876543211',
-          dailyRent: 700,
+          dailyRent: 465,
           status: 'active'
         },
         createdAt: new Date()
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
         type: 'car',
         status: 'active',
         driverId: riders[0]._id,
-        dailyRent: 700,
+        dailyRent: 465,
         createdAt: new Date()
       },
       {
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
         type: 'car',
         status: 'active',
         driverId: riders[1]._id,
-        dailyRent: 700,
+        dailyRent: 465,
         createdAt: new Date()
       },
       {

@@ -113,7 +113,7 @@ export async function PUT(
       const vMake = make || currentVehicle.make || ''
       const vModel = model || currentVehicle.model || ''
       const vName = `${vMake} ${vModel}`.trim()
-      const effectiveRent = dailyRent !== undefined ? Number(dailyRent) : (currentVehicle.dailyRent || 700)
+      const effectiveRent = dailyRent !== undefined ? Number(dailyRent) : (currentVehicle.dailyRent || 465)
 
       if (!normalizedDriverId) {
         // Vehicle is unassigned: clear previous driver's assignment

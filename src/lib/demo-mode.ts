@@ -45,8 +45,8 @@ export const demoUsers = [
       name: 'Vinay Dobre',
       phone: '8305677557',
       email: '',
-      dailyTarget: 700,
-      dailyRent: 700,
+      dailyTarget: 2000,
+      dailyRent: 465,
       city: 'Indore',
       status: 'active'
     }
@@ -60,7 +60,7 @@ export const demoUsers = [
       phone: '+91 7909565772',
       email: 'driver@fleet.in',
       dailyTarget: 2000,
-      dailyRent: 700,
+      dailyRent: 465,
       city: 'Indore',
       status: 'active',
       assignedVehicle: 'Hyundai Aura',
@@ -170,7 +170,7 @@ export const demoVehicles = [
     fitnessDoc: '#',
     photoUrl: 'https://images.unsplash.com/photo-1590362891991-f776e747a588?auto=format&fit=crop&q=80&w=800',
     earningModel: 'rental',
-    dailyRent: 700,
+    dailyRent: 465,
     createdAt: '2024-01-01'
   },
   {
@@ -193,7 +193,7 @@ export const demoVehicles = [
     fitnessDoc: '#',
     photoUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&q=80&w=800',
     earningModel: 'rental',
-    dailyRent: 700,
+    dailyRent: 465,
     createdAt: '2024-01-01'
   }
 
@@ -247,7 +247,7 @@ export const demoDailyLogs = [
       total: 910
     },
     dailyTarget: 2000,
-    dailyRent: 700,
+    dailyRent: 465,
     netProfit: 2090,
     netAfterRent: 1390,
     profitPerKm: 10.88,
@@ -288,7 +288,7 @@ export const demoDailyLogs = [
       total: 1010
     },
     dailyTarget: 2000,
-    dailyRent: 700,
+    dailyRent: 465,
     netProfit: 2340,
     netAfterRent: 1640,
     profitPerKm: 11.14,
@@ -329,7 +329,7 @@ export const demoDailyLogs = [
       total: 910
     },
     dailyTarget: 2000,
-    dailyRent: 700,
+    dailyRent: 465,
     netProfit: 2170,
     netAfterRent: 1470,
     profitPerKm: 11.73,

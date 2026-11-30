@@ -142,7 +142,7 @@ export default function SettingsPage() {
       ...defaultSettings,
       driverType: driver.profile?.driverType || driverSettings.driverType || 'cab',
       earningsMode: driverSettings.earningsMode || 'rent',
-      rentAmount: driver.profile?.dailyRent ?? driverSettings.rentAmount ?? 700,
+      rentAmount: driver.profile?.dailyRent ?? driverSettings.rentAmount ?? 465,
       uberEarning: driverSettings.uberEarning ?? 0,
       olaEarning: driverSettings.olaEarning ?? 0,
       rapidoEarning: driverSettings.rapidoEarning ?? 0,

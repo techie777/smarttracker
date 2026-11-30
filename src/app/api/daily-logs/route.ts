@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     const othExp = isOffDuty ? 0 : (Number(expenses?.other) || 0)
     const totalExpenses = cngExp + puncExp + maintExp + tollExp + passExp + othExp
 
-    const dRent = Number(dailyRent) || 700
+    const dRent = Number(dailyRent) || 465
     const dTarget = Number(dailyTarget) || 2000
 
     const netProfit = totalEarnings - totalExpenses

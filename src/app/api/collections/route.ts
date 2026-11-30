@@ -74,7 +74,7 @@ export async function GET(request: Request) {
             _id: `v-${d._id}`,
             riderId: d._id.toString(),
             riderName: d.profile?.name || d.username,
-            amount: Number(d.profile?.dailyRent) || 700, // Dynamic target from profile
+            amount: Number(d.profile?.dailyRent) || 465, // Dynamic target from profile
             date: dateParam,
             status: 'pending'
           }

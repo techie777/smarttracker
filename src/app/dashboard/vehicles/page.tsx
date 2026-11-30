@@ -526,10 +526,10 @@ function VehiclesContent() {
                 <Wallet className="h-3.5 w-3.5 text-amber-600" /> दैनिक किराया (Daily Rent)
               </p>
               <p className="text-xl sm:text-2xl font-black font-mono text-emerald-600">
-                {formatCurrency(viewingVehicle.dailyRent || 700)} <span className="text-xs text-on-surface-variant/50">/दिन</span>
+                {formatCurrency(viewingVehicle.dailyRent || 465)} <span className="text-xs text-on-surface-variant/50">/दिन</span>
               </p>
               <p className="text-[11px] text-amber-600 font-semibold mt-1">
-                दैनिक ग्रॉस लक्ष्य: ₹2,500/दिन
+                दैनिक ग्रॉस लक्ष्य: ₹2,000/दिन
               </p>
             </div>
           </div>
@@ -651,7 +651,7 @@ function VehiclesContent() {
                     { label: 'गाड़ी नंबर (Number)', value: viewingVehicle.registrationNumber },
                     { label: 'श्रेणी (Type)', value: viewingVehicle.type === 'cab' ? 'Commercial Cab (CNG)' : 'Electric Bike' },
                     { label: 'किराया मॉडल (Model)', value: viewingVehicle.earningModel || 'Rental (किराया)' },
-                    { label: 'दैनिक किराया (Rent)', value: formatCurrency(viewingVehicle.dailyRent || 700) },
+                    { label: 'दैनिक किराया (Rent)', value: formatCurrency(viewingVehicle.dailyRent || 465) },
                     { label: 'बेस रीडिंग (Base Odo)', value: `${viewingVehicle.baseReading ? Number(viewingVehicle.baseReading).toLocaleString() : 0} KM` },
                   ].map((item, i) => (
                     <div key={i} className="p-3.5 rounded-xl bg-surface-container-low border border-outline/5">
@@ -1423,8 +1423,8 @@ function VehiclesContent() {
             <Wallet className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-1">
-            <p className="text-2xl font-mono font-black text-emerald-600">₹1,400 <span className="text-xs font-bold text-slate-400">/ दिन</span></p>
-            <p className="text-[11px] text-slate-400 font-bold font-mono mt-0.5">₹700 / Cab Fixed</p>
+            <p className="text-2xl font-mono font-black text-emerald-600">₹930 <span className="text-xs font-bold text-slate-400">/ दिन</span></p>
+            <p className="text-[11px] text-slate-400 font-bold font-mono mt-0.5">₹465 / Cab Fixed</p>
           </div>
         </div>
 
@@ -1481,7 +1481,7 @@ function VehiclesContent() {
                     const dzireDriver = (dzireVehicle?.driver as any)?.profile?.name || drivers.find(d => d._id?.toString() === dzireVehicle?.driverId?.toString())?.profile?.name || 'विनय डोबरे';
                     return (
                       <p className="text-xs text-slate-400 font-medium mt-0.5">
-                        ड्राइवर: <strong className="text-on-surface font-semibold">{dzireDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{dzireVehicle?.dailyRent || 700}/दिन</strong>
+                        ड्राइवर: <strong className="text-on-surface font-semibold">{dzireDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{dzireVehicle?.dailyRent || 465}/दिन</strong>
                       </p>
                     );
                   })()}
@@ -1555,7 +1555,7 @@ function VehiclesContent() {
                     const auraDriver = (auraVehicle?.driver as any)?.profile?.name || drivers.find(d => d._id?.toString() === auraVehicle?.driverId?.toString())?.profile?.name || 'जितेंद्र गोस्वामी';
                     return (
                       <p className="text-xs text-slate-400 font-medium mt-0.5">
-                        ड्राइवर: <strong className="text-on-surface font-semibold">{auraDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{auraVehicle?.dailyRent || 700}/दिन</strong>
+                        ड्राइवर: <strong className="text-on-surface font-semibold">{auraDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{auraVehicle?.dailyRent || 465}/दिन</strong>
                       </p>
                     );
                   })()}
@@ -1663,7 +1663,7 @@ function VehiclesContent() {
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap font-mono font-bold text-sm text-emerald-600">
-                        {formatCurrency(vehicle.dailyRent || 700)} / day
+                        {formatCurrency(vehicle.dailyRent || 465)} / day
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
