@@ -21,55 +21,6 @@ export interface HomeExpenseLog {
   updatedAt?: Date
 }
 
-// शुरुआती मानक महीने के घरेलू खर्च का वास्तविक डेटा (Sample benchmarks)
-const INITIAL_EXPENSE_LOGS: HomeExpenseLog[] = [
-  {
-    id: 'exp-2026-11-28',
-    month: '2026-11',
-    date: '2026-11-28',
-    grocery: 4500,
-    vegetables: 850,
-    electricity: 1850,
-    gas: 950,
-    milk: 2400,
-    misc: 650,
-    total: 11200,
-    notes: 'महीने का मुख्य राशन, रसोई गैस सिलेंडर व बिजली बिल भुगतान',
-    paymentMode: 'UPI',
-    loggedBy: 'मास्टर एडमिन'
-  },
-  {
-    id: 'exp-2026-11-15',
-    month: '2026-11',
-    date: '2026-11-15',
-    grocery: 1200,
-    vegetables: 600,
-    electricity: 0,
-    gas: 0,
-    milk: 1200,
-    misc: 350,
-    total: 3350,
-    notes: 'मध्य-माह की ताजी सब्जियां, फल व अतिरिक्त घरेलू जरूरतें',
-    paymentMode: 'UPI',
-    loggedBy: 'मास्टर एडमिन'
-  },
-  {
-    id: 'exp-2026-10-30',
-    month: '2026-10',
-    date: '2026-10-30',
-    grocery: 5200,
-    vegetables: 1100,
-    electricity: 2100,
-    gas: 950,
-    milk: 2400,
-    misc: 1250,
-    total: 13000,
-    notes: 'अक्टूबर माह का संपूर्ण घरेलू खर्च व त्योहार खरीदारी',
-    paymentMode: 'UPI',
-    loggedBy: 'मास्टर एडमिन'
-  }
-]
-
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
@@ -78,16 +29,6 @@ export async function GET(req: Request) {
     const client = await clientPromise
     const db = client.db('smarttracker')
     const collection = db.collection('home_expenses')
-
-    const count = await collection.countDocuments()
-    if (count === 0) {
-      const docsToInsert = INITIAL_EXPENSE_LOGS.map(log => ({
-        ...log,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }))
-      await collection.insertMany(docsToInsert)
-    }
 
     const query: any = {}
     if (month && month !== 'all') {
@@ -168,14 +109,20 @@ export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
-
-    if (!id) {
-      return NextResponse.json({ success: false, error: 'ID is required' }, { status: 400 })
-    }
+    const reset = searchParams.get('reset')
 
     const client = await clientPromise
     const db = client.db('smarttracker')
     const collection = db.collection('home_expenses')
+
+    if (reset === 'true' || id === 'all') {
+      await collection.deleteMany({})
+      return NextResponse.json({ success: true, message: 'All home expenses reset successfully' })
+    }
+
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID is required' }, { status: 400 })
+    }
 
     await collection.deleteOne({ id })
     return NextResponse.json({ success: true, message: 'Expense deleted' })

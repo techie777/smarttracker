@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { 
-  Wallet, Plus, Trash2, Calendar, Download, RefreshCw,
+  Wallet, Plus, Trash2, Calendar, Download, RefreshCw, RotateCcw,
   Search, ShoppingCart, Carrot, Zap, Flame, Milk, Package,
   Check, ArrowLeft, X,
   CreditCard, Smartphone, Banknote, Building2
@@ -277,6 +277,24 @@ export default function MonthlyHomeExpensesPage() {
     }
   }
 
+  // सभी घरेलू खर्च का डेटा रीसेट करें
+  const handleResetAllExpenses = async () => {
+    if (!confirm('क्या आप सभी घरेलू खर्च का डेटा रीसेट (खाली) करना चाहते हैं?')) return
+    try {
+      setIsLoading(true)
+      const res = await fetch('/api/family/expenses?reset=true', { method: 'DELETE' })
+      const data = await res.json()
+      if (data.success) {
+        setExpenses([])
+      }
+    } catch (err) {
+      console.error('Error resetting expenses:', err)
+      alert('रीसेट में त्रुटि हुई')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   // CSV एक्सेल डाउनलोड
   const handleExportCSV = () => {
     const headers = ['तारीख', 'महीना', 'राशन', 'सब्जी', 'बिजली', 'गैस', 'दूध', 'फुटकर', 'कुल', 'माध्यम', 'टिप्पणी']
@@ -346,6 +364,15 @@ export default function MonthlyHomeExpensesPage() {
               title="रीफ्रेश"
             >
               <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleResetAllExpenses}
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-md border-rose-200 dark:border-rose-900/60 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+              title="डेटा रीसेट करें"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
             </Button>
           </div>
 
