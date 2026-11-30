@@ -253,7 +253,7 @@ function DriversContent() {
             </Badge>
           </div>
           <p className="text-xs text-on-surface-variant font-medium mt-0.5">
-            Vinay Dobre (Swift Dzire) · Aaryan Vernekar (Hyundai Aura)
+            Vinay Dobre (Swift Dzire) · Jitendra Goswami (Hyundai Aura)
           </p>
         </div>
         
@@ -608,11 +608,14 @@ function DriversContent() {
                 </thead>
                 <tbody className="divide-y divide-outline/10">
                   {drivers.map((driver) => {
-                    const assignedVehicle = driver.username?.toLowerCase().includes('vinay') 
-                      ? 'Swift Dzire (MP09DS6685)' 
-                      : driver.username?.toLowerCase().includes('aaryan')
-                      ? 'Hyundai Aura (MP09BH7647)'
-                      : null
+                    const assignedVehicle = (driver.profile as any)?.assignedAsset || 
+                      ((driver.profile as any)?.assignedVehicle 
+                        ? `${(driver.profile as any).assignedVehicle} (${(driver.profile as any).assignedVehicleReg || ''})` 
+                        : driver.username?.toLowerCase().includes('vinay') 
+                        ? 'Swift Dzire (MP09DS6685)' 
+                        : (driver.username?.toLowerCase().includes('jitendra') || driver.username?.toLowerCase().includes('aaryan'))
+                        ? 'Hyundai Aura (MP09BH7647)'
+                        : null)
                     return (
                       <tr key={driver._id} className="hover:bg-surface-container-low/40 transition-colors">
                         <td className="px-4 py-3.5 whitespace-nowrap">
@@ -1006,7 +1009,7 @@ function DriversContent() {
                                           {viewingDriver.username === 'rocky_bundela' ? 'Rocky@#1995' : 
                                            viewingDriver.username === 'raju_bundela' ? 'Raju@#2000' :
                                            viewingDriver.username === 'vinay_dobre' ? 'Vinay@#7557' :
-                                           viewingDriver.username === 'aaryan_ver' ? 'Aaryan@#777' : 'Standardized'}
+                                           viewingDriver.username === 'jitendra' || viewingDriver.username === 'aaryan_ver' ? 'jitendra123' : 'Standardized'}
                                         </span>
                                      </div>
                                      <Badge className="bg-primary/10 text-primary border-0 text-[8px] font-black uppercase tracking-tighter">Hover to reveal</Badge>

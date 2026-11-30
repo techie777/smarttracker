@@ -114,3 +114,10 @@ export const ChallanRepository = {
   delete: (id: string) => Repository.delete('challans', `/api/challans/${id}`, id)
 }
 
+export const CreditCardSpendRepository = {
+  getAll: (params: string = '') => Repository.fetchAll('credit-card-spends', `/api/credit-cards/spends${params ? `?${params}` : ''}`),
+  save: (data: any) => Repository.save('credit-card-spends', '/api/credit-cards/spends', data),
+  delete: (id: string) => Repository.delete('credit-card-spends', `/api/credit-cards/spends/${id}`, id)
+}
+
+

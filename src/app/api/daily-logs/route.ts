@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { ObjectId } from 'mongodb'
 import { demoDailyLogs } from '@/lib/demo-mode'
+import { createAdminNotification } from '@/lib/notifications'
 
 export async function GET(request: NextRequest) {
   try {
@@ -76,31 +77,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Vehicle Plate and Date are required' }, { status: 400 })
     }
 
-    const sKm = Number(startKm) || 0
-    const eKm = Number(endKm) || 0
-    const totalKm = Math.max(0, eKm - sKm)
+    const isOffDuty = Boolean(body.isOffDuty || body.status === 'off_duty' || body.status === 'holiday')
+    const offDutyReason = body.offDutyReason || body.notes || 'छुट्टी / काम बंद (Holiday / Off Duty)'
 
-    const rEarn = Number(earnings?.rapido) || 0
-    const oEarn = Number(earnings?.ola) || 0
-    const uEarn = Number(earnings?.uber) || 0
-    const offEarn = Number(earnings?.offline) || 0
+    const sKm = isOffDuty ? 0 : (Number(startKm) || 0)
+    const eKm = isOffDuty ? 0 : (Number(endKm) || 0)
+    const totalKm = isOffDuty ? 0 : Math.max(0, eKm - sKm)
+
+    const rEarn = isOffDuty ? 0 : (Number(earnings?.rapido) || 0)
+    const oEarn = isOffDuty ? 0 : (Number(earnings?.ola) || 0)
+    const uEarn = isOffDuty ? 0 : (Number(earnings?.uber) || 0)
+    const offEarn = isOffDuty ? 0 : (Number(earnings?.offline) || 0)
     const totalEarnings = rEarn + oEarn + uEarn + offEarn
 
-    const cngExp = Number(expenses?.cng) || 0
-    const puncExp = Number(expenses?.puncture) || 0
-    const maintExp = Number(expenses?.maintenance) || 0
-    const tollExp = Number(expenses?.toll) || 0
-    const passExp = Number(expenses?.driverPass) || 0
-    const othExp = Number(expenses?.other) || 0
+    const cngExp = isOffDuty ? 0 : (Number(expenses?.cng) || 0)
+    const puncExp = isOffDuty ? 0 : (Number(expenses?.puncture) || 0)
+    const maintExp = isOffDuty ? 0 : (Number(expenses?.maintenance) || 0)
+    const tollExp = isOffDuty ? 0 : (Number(expenses?.toll) || 0)
+    const passExp = isOffDuty ? 0 : (Number(expenses?.driverPass) || 0)
+    const othExp = isOffDuty ? 0 : (Number(expenses?.other) || 0)
     const totalExpenses = cngExp + puncExp + maintExp + tollExp + passExp + othExp
 
     const dRent = Number(dailyRent) || 700
-    const dTarget = Number(dailyTarget) || 2500
+    const dTarget = Number(dailyTarget) || 2000
 
     const netProfit = totalEarnings - totalExpenses
     const netAfterRent = netProfit - dRent
     const profitPerKm = totalKm > 0 ? Number((netProfit / totalKm).toFixed(2)) : 0
-    const targetAchieved = totalEarnings >= dTarget
+    const targetAchieved = !isOffDuty && totalEarnings >= dTarget
 
     const logRecord = {
       vehiclePlate: vehiclePlate.toUpperCase().trim(),
@@ -112,6 +116,8 @@ export async function POST(request: NextRequest) {
       startKm: sKm,
       endKm: eKm,
       totalKm,
+      isOffDuty,
+      offDutyReason: isOffDuty ? offDutyReason : '',
       earnings: {
         rapido: rEarn,
         ola: oEarn,
@@ -141,7 +147,7 @@ export async function POST(request: NextRequest) {
       netAfterRent,
       profitPerKm,
       targetAchieved,
-      status: body.status || 'submitted',
+      status: isOffDuty ? 'off_duty' : (body.status || 'submitted'),
       notes: notes || '',
       updatedAt: new Date()
     }
@@ -159,6 +165,31 @@ export async function POST(request: NextRequest) {
         },
         { upsert: true, returnDocument: 'after' }
       )
+
+      // Notify Admin in real-time
+      if (isOffDuty) {
+        await createAdminNotification({
+          type: 'daily_log',
+          priority: 'low',
+          title: `🏖️ छुट्टी / काम बंद दर्ज: ${logRecord.driverName}`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${logRecord.date} को छुट्टी / काम बंद (Holiday / Off Duty) दर्ज किया। ${offDutyReason ? `कारण: ${offDutyReason}` : ''}`,
+          targetId: logRecord.vehiclePlate,
+          targetType: 'daily_log',
+          vendorName: logRecord.driverName,
+          vendorRole: 'driver'
+        })
+      } else {
+        await createAdminNotification({
+          type: 'daily_log',
+          priority: 'medium',
+          title: `🚖 दैनिक शिफ्ट डेटा दर्ज: ${logRecord.driverName}`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${logRecord.date} का शिफ्ट डाटा दर्ज किया: ${logRecord.totalKm} KM रन, कमाई ₹${totalEarnings.toLocaleString('en-IN')}, खर्च ₹${totalExpenses.toLocaleString('en-IN')}, शुद्ध लाभ ₹${netProfit.toLocaleString('en-IN')}।`,
+          targetId: logRecord.vehiclePlate,
+          targetType: 'daily_log',
+          vendorName: logRecord.driverName,
+          vendorRole: 'driver'
+        })
+      }
 
       return NextResponse.json({
         message: 'Daily log saved successfully',

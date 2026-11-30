@@ -1,7 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Bell, Check, Trash2, ExternalLink, AlertTriangle, FileWarning, Info } from 'lucide-react'
+import { 
+  Bell, Check, Trash2, ExternalLink, AlertTriangle, FileWarning, Info,
+  Car, Milk, Wallet, Banknote, CheckCircle2 
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { 
@@ -20,14 +23,16 @@ import { useSyncRegistry } from '@/hooks/use-sync'
 
 interface Notification {
   _id: string
-  type: 'arrears' | 'expiry' | 'system'
+  type: string
   priority: 'low' | 'medium' | 'high'
   title: string
   message: string
   targetId: string
-  targetType: 'rider' | 'vehicle' | 'document'
+  targetType: string
   isRead: boolean
   createdAt: string
+  vendorName?: string
+  vendorRole?: string
 }
 
 export function NotificationCenter() {
@@ -50,14 +55,14 @@ export function NotificationCenter() {
 
   useEffect(() => {
     fetchNotifications()
-    // Poll every 5 minutes
-    const interval = setInterval(fetchNotifications, 5 * 60 * 1000)
+    // Poll every 15 seconds for rapid updates
+    const interval = setInterval(fetchNotifications, 15 * 1000)
     return () => clearInterval(interval)
   }, [fetchNotifications])
 
   // Instantly re-fetch notifications if the registry detects a change 
-  // (such as a new payment logged to collections)
-  useSyncRegistry(fetchNotifications, ['collections', 'notifications'])
+  // (such as a vendor saving a daily shift log, dairy entry, or collection)
+  useSyncRegistry(fetchNotifications, ['collections', 'notifications', 'daily_logs', 'dairy_logs'])
 
   const markAsRead = async (id: string) => {
     try {
@@ -95,18 +100,26 @@ export function NotificationCenter() {
 
   const getIcon = (type: string, priority: string) => {
     switch (type) {
-      case 'arrears': return <AlertTriangle className={cn("w-5 h-5", priority === 'high' ? "text-red-500" : "text-amber-500")} />
-      case 'expiry': return <FileWarning className="w-5 h-5 text-amber-500" />
-      default: return <Info className="w-5 h-5 text-blue-500" />
+      case 'daily_log': return <Car className="w-5 h-5 text-sky-500 shrink-0" />
+      case 'dairy': return <Milk className="w-5 h-5 text-emerald-500 shrink-0" />
+      case 'expense': return <Wallet className="w-5 h-5 text-teal-500 shrink-0" />
+      case 'payment': return <Banknote className="w-5 h-5 text-emerald-500 shrink-0" />
+      case 'arrears': return <AlertTriangle className={cn("w-5 h-5 shrink-0", priority === 'high' ? "text-red-500" : "text-amber-500")} />
+      case 'expiry': return <FileWarning className="w-5 h-5 text-amber-500 shrink-0" />
+      default: return <Info className="w-5 h-5 text-blue-500 shrink-0" />
     }
   }
 
   const getTargetLink = (type: string, id: string) => {
     switch (type) {
-      case 'rider': return `/dashboard/drivers?id=${id}`
-      case 'vehicle': return `/dashboard/vehicles?id=${id}`
-      case 'document': return `/dashboard/documents?id=${id}`
-      default: return '#'
+      case 'daily_log': return `/dashboard/daily-logs`
+      case 'dairy': return `/dashboard/dairy-farming/ledger`
+      case 'expense': return `/dashboard/family/expenses`
+      case 'payment': return `/dashboard/drivers`
+      case 'rider': return id ? `/dashboard/drivers?id=${id}` : `/dashboard/drivers`
+      case 'vehicle': return id ? `/dashboard/vehicles?id=${id}` : `/dashboard/vehicles`
+      case 'document': return id ? `/dashboard/documents?id=${id}` : `/dashboard/documents`
+      default: return '/dashboard'
     }
   }
 
@@ -166,43 +179,50 @@ export function NotificationCenter() {
                     {getIcon(notification.type, notification.priority)}
                   </div>
                   <div className="flex-1 space-y-1">
-                    <div className="flex items-start justify-between">
-                      <h4 className={cn(
-                        "text-sm font-bold tracking-tight",
-                        !notification.isRead ? "text-on-surface" : "text-on-surface-variant"
-                      )}>
-                        {notification.title}
-                      </h4>
-                      <span className="text-[10px] text-on-surface-variant/40 font-medium">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h4 className={cn(
+                          "text-sm font-bold tracking-tight",
+                          !notification.isRead ? "text-on-surface" : "text-on-surface-variant"
+                        )}>
+                          {notification.title}
+                        </h4>
+                        {notification.vendorName && (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4 font-bold bg-primary/10 text-primary border-primary/20">
+                            {notification.vendorName}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-on-surface-variant/40 font-medium shrink-0">
                         {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                       </span>
                     </div>
-                    <p className="text-[13px] text-on-surface-variant/60 leading-relaxed font-medium">
+                    <p className="text-[13px] text-on-surface-variant/70 leading-relaxed font-medium">
                       {notification.message}
                     </p>
-                    <div className="flex items-center gap-3 pt-3">
+                    <div className="flex items-center gap-2 pt-2">
                       {!notification.isRead && (
                         <Button 
                           onClick={() => markAsRead(notification._id)}
                           size="sm" 
                           variant="outline" 
-                          className="h-8 rounded-lg px-3 text-[11px] font-bold gap-1.5 border-outline/10 text-on-surface hover:bg-surface-container-high transition-all"
+                          className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 border-outline/15 text-on-surface hover:bg-surface-container-high transition-all"
                         >
-                          <Check className="w-3 h-3" />
-                          Mark Read
+                          <Check className="w-3 h-3 text-emerald-500" />
+                          पढ़ लिया (Mark Read)
                         </Button>
                       )}
                       <Link 
-                        href={getTargetLink(notification.targetType, notification.targetId)}
+                        href={getTargetLink(notification.targetType || notification.type, notification.targetId)}
                         onClick={() => setIsOpen(false)}
                       >
                          <Button 
                           size="sm" 
                           variant="ghost" 
-                          className="h-8 rounded-lg px-3 text-[11px] font-bold gap-1.5 text-primary hover:bg-primary/5 transition-all"
+                          className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 text-primary hover:bg-primary/10 transition-all"
                         >
                           <ExternalLink className="w-3 h-3" />
-                          Resolve
+                          देखें (View)
                         </Button>
                       </Link>
                     </div>

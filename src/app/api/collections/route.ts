@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { ObjectId } from 'mongodb'
 import { SyncPulse } from '@/lib/sync-pulse'
+import { createAdminNotification } from '@/lib/notifications'
 
 export async function GET(request: Request) {
   try {
@@ -104,15 +105,15 @@ export async function POST(request: Request) {
 
     // Log the payment as a system notification
     if (body.status === 'paid' || body.status === 'partial' || body.status === 'pending') {
-      await db.collection('notifications').insertOne({
-        type: 'system',
-        priority: 'low',
-        title: body.status === 'paid' ? 'Payment Received' : 'Payment Update',
-        message: `${body.riderName || 'A rider'} updated a payment of ₹${body.amount || 0} to ${body.status.toUpperCase()}.`,
-        targetId: body.riderId,
+      await createAdminNotification({
+        type: 'payment',
+        priority: body.status === 'paid' ? 'medium' : 'high',
+        title: `💰 दैनिक किराया अपडेट: ${body.riderName || 'चालक'}`,
+        message: `${body.riderName || 'चालक'} ने तारीख ${body.date || 'आज'} का किराया ₹${body.amount || 0} (${body.status === 'paid' ? 'जमा (PAID)' : body.status === 'partial' ? 'आंशिक भुगतान' : 'बाकी (PENDING)'}) अपडेट किया।`,
+        targetId: body.riderId || '',
         targetType: 'rider',
-        isRead: false,
-        createdAt: new Date()
+        vendorName: body.riderName || 'चालक',
+        vendorRole: 'driver'
       })
     }
 

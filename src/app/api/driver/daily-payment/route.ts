@@ -67,6 +67,30 @@ export async function POST(request: NextRequest) {
       { upsert: true }
     )
 
+    // Sync with Daily Logs
+    const dTarget = 2000
+    const numAmount = Number(amount) || 0
+    await db.collection('daily_logs').updateOne(
+      { driverId: session.user.id, date: dateStr },
+      {
+        $set: {
+          driverId: session.user.id,
+          driverName: rider?.profile?.name || session.user.username || 'Driver',
+          vehiclePlate: vehicle?.registrationNumber || 'MP09DS6685',
+          vehicleModel: vehicle?.model || 'Swift Dzire',
+          date: dateStr,
+          'earnings.total': numAmount,
+          'earnings.offline': numAmount,
+          netProfit: numAmount,
+          dailyTarget: dTarget,
+          targetAchieved: numAmount >= dTarget,
+          status: 'submitted',
+          updatedAt: new Date()
+        }
+      },
+      { upsert: true }
+    )
+
     return NextResponse.json({ 
       message: 'Payment registered successfully', 
       data: paymentRecord 

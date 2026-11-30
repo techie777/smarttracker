@@ -104,6 +104,29 @@ export async function PUT(
         return NextResponse.json({ error: 'User not found' }, { status: 404 })
       }
 
+      // SYNC: Vehicle assignment bidirectional sync
+      if (profile?.assignedVehicleReg !== undefined) {
+        const targetReg = (profile.assignedVehicleReg || '').trim()
+        if (targetReg && targetReg !== 'unassigned') {
+          // Remove this driver from any other vehicle
+          await db.collection('vehicles').updateMany(
+            { driverId: queryId, registrationNumber: { $ne: targetReg } },
+            { $set: { driverId: null } }
+          )
+          // Assign this vehicle to this driver
+          await db.collection('vehicles').updateOne(
+            { registrationNumber: targetReg },
+            { $set: { driverId: queryId } }
+          )
+        } else {
+          // Unassigned: remove driver from all vehicles
+          await db.collection('vehicles').updateMany(
+            { driverId: queryId },
+            { $set: { driverId: null } }
+          )
+        }
+      }
+
       // SYNC: Auto-populate rent to the assigned vehicle
       const rentToSync = driverSettings?.rentAmount !== undefined 
         ? driverSettings.rentAmount 

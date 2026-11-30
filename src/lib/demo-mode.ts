@@ -52,17 +52,20 @@ export const demoUsers = [
     }
   },
   {
-    _id: 'aaryan_id',
-    username: 'aaryan_ver',
+    _id: '6b09477b51929ef0a8c2190d',
+    username: 'jitendra',
     role: 'driver',
     profile: {
-      name: 'Aaryan Vernekar',
-      phone: '',
-      email: '',
-      dailyTarget: 700,
+      name: 'Jitendra Goswami',
+      phone: '+91 7909565772',
+      email: 'driver@fleet.in',
+      dailyTarget: 2000,
       dailyRent: 700,
       city: 'Indore',
-      status: 'paused'
+      status: 'active',
+      assignedVehicle: 'Hyundai Aura',
+      assignedVehicleReg: 'MP09BH7647',
+      assignedAsset: 'Hyundai Aura (MP09BH7647)'
     }
   }
 ]
@@ -176,7 +179,7 @@ export const demoVehicles = [
     registrationNumber: 'MP09BH7647',
     make: 'Hyundai',
     model: 'Aura',
-    driverId: 'aaryan_id',
+    driverId: '6b09477b51929ef0a8c2190d',
     driver: demoUsers[4],
     documents: [
       { type: 'RC', url: '#', expiryDate: '2030-01-01' },
@@ -243,7 +246,7 @@ export const demoDailyLogs = [
       otherNote: 'Tyre air & tea',
       total: 910
     },
-    dailyTarget: 2500,
+    dailyTarget: 2000,
     dailyRent: 700,
     netProfit: 2090,
     netAfterRent: 1390,
@@ -284,7 +287,7 @@ export const demoDailyLogs = [
       otherNote: 'Coolant top-up',
       total: 1010
     },
-    dailyTarget: 2500,
+    dailyTarget: 2000,
     dailyRent: 700,
     netProfit: 2340,
     netAfterRent: 1640,
@@ -299,8 +302,8 @@ export const demoDailyLogs = [
     vehiclePlate: 'MP09BH7647',
     vehicleModel: 'Hyundai Aura',
     vehicleId: 'v4',
-    driverId: 'aaryan_id',
-    driverName: 'Aaryan Vernekar',
+    driverId: '6b09477b51929ef0a8c2190d',
+    driverName: 'Jitendra Goswami',
     date: '2026-11-27',
     startKm: 54120,
     endKm: 54305,
@@ -325,7 +328,7 @@ export const demoDailyLogs = [
       otherNote: 'Wiper replacement',
       total: 910
     },
-    dailyTarget: 2500,
+    dailyTarget: 2000,
     dailyRent: 700,
     netProfit: 2170,
     netAfterRent: 1470,
@@ -382,8 +385,8 @@ export const demoChallans = [
     location: 'Regal Square, MG Road, Indore',
     amount: 1000,
     status: 'pending',
-    driverName: 'Aaryan Vernekar',
-    driverId: 'aaryan_id',
+    driverName: 'Jitendra Goswami',
+    driverId: '6b09477b51929ef0a8c2190d',
     challanDocument: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=600',
     notes: 'Parked near bus stop during pickup wait.',
     createdAt: '2026-11-20T16:45:00Z'

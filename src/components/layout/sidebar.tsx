@@ -48,6 +48,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from '@/components/ui/badge'
+import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
+import { Smartphone, Download, CheckCircle2 } from 'lucide-react'
 import { useSidebar } from '@/components/layout/sidebar-context'
 
 interface MenuItem {
@@ -326,6 +328,7 @@ export function Sidebar() {
   const { sidebarOpen, setSidebarOpen } = useSidebar()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [fontScale, setFontScale] = useState<number>(110)
+  const { isInstallable, isInstalled, isIOS, showGuideModal, setShowGuideModal, promptInstall } = usePwaInstall()
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -702,6 +705,7 @@ export function Sidebar() {
           </div>
         </DialogContent>
       </Dialog>
+      <PwaInstallModal open={showGuideModal} onOpenChange={setShowGuideModal} isIOS={isIOS} />
     </>
   )
 }

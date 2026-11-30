@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -33,12 +33,16 @@ import {
   CheckCircle,
   AlertCircle,
   Link,
-  Printer
+  Printer,
+  ArrowLeft,
+  Sparkles,
+  ExternalLink
 } from 'lucide-react'
 
 
 
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { mergeWithMock } from '@/lib/mock-cache'
 
@@ -256,6 +260,34 @@ const getIngredientsForRecipe = (title: string, servings: number) => {
   }))
 }
 
+const CATEGORY_TABS = [
+  { id: 'all', label: 'सभी श्रेणियां', icon: '🍽️' },
+  { id: 'फास्ट फूड व पास्ता', label: 'फास्ट फूड व पास्ता', icon: '🍝' },
+  { id: 'मेनकोर्स व ग्रेवी', label: 'मेनकोर्स व ग्रेवी', icon: '🍛' },
+  { id: 'विशेष रेसिपी', label: 'अन्य विशेष रेसिपी', icon: '✨' },
+]
+
+const getCategory = (title: string) => {
+  if (!title) return 'विशेष रेसिपी'
+  const t = title.toLowerCase()
+  if (t.includes('pasta') || t.includes('पास्ता') || t.includes('noodle') || t.includes('pizza') || t.includes('burger') || t.includes('sandwich') || t.includes('fast food') || t.includes('मसाला पास्ता')) {
+    return 'फास्ट फूड व पास्ता'
+  }
+  if (t.includes('chicken') || t.includes('makhani') || t.includes('paneer') || t.includes('curry') || t.includes('dal') || t.includes('gravy') || t.includes('biryani') || t.includes('rice') || t.includes('roti') || t.includes('मखनी')) {
+    return 'मेनकोर्स व ग्रेवी'
+  }
+  return 'विशेष रेसिपी'
+}
+
+const getCleanDescription = (recipe: Recipe) => {
+  if (!recipe.description) return 'क्लाउड किचन मानकीकृत रेसिपी, सटीक सामग्री नाप व चरणबद्ध कुकिंग गाइड।'
+  const firstLine = recipe.description.split('\n')[0].trim()
+  if (firstLine.match(/^\d+\.\s/)) {
+    return 'क्लाउड किचन मानकीकृत रेसिपी, सटीक सामग्री नाप व चरणबद्ध कुकिंग गाइड।'
+  }
+  return recipe.description.split('\n\n')[0].trim()
+}
+
 export default function FoodRecipePage() {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [loading, setLoading] = useState(true)
@@ -264,7 +296,13 @@ export default function FoodRecipePage() {
   const [saving, setSaving] = useState(false)
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
   const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
-  const [showViewSheet, setShowViewSheet] = useState(false)
+  const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [activeDetailTab, setActiveDetailTab] = useState<'steps' | 'ingredients' | 'tips' | 'sop'>('steps')
+
+  const filteredRecipes = useMemo(() => {
+    if (selectedCategory === 'all') return recipes
+    return recipes.filter(r => getCategory(r.title) === selectedCategory)
+  }, [recipes, selectedCategory])
   
   // Servings scale state
   const [servingsCount, setServingsCount] = useState<number>(1)
@@ -272,7 +310,18 @@ export default function FoodRecipePage() {
   useEffect(() => {
     if (viewingRecipe) {
       setServingsCount(1)
+      setActiveDetailTab('steps')
     }
+  }, [viewingRecipe])
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && viewingRecipe) {
+        setViewingRecipe(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [viewingRecipe])
   
   // Confirmation state
@@ -310,11 +359,13 @@ export default function FoodRecipePage() {
       const res = await fetch('/api/recipes')
       const data = await res.json()
       const isDemo = res.headers.get('X-Is-Demo-Data') === 'true'
-      setRecipes(mergeWithMock('recipes', data, isDemo))
+      const merged = mergeWithMock('recipes', data, isDemo)
+      setRecipes(merged)
       isInitialLoad.current = false
     } catch (error) {
       console.error('Failed to fetch recipes:', error)
-      setRecipes(mergeWithMock('recipes', []))
+      const merged = mergeWithMock('recipes', [])
+      setRecipes(merged)
     } finally {
       setLoading(false)
     }
@@ -838,7 +889,7 @@ export default function FoodRecipePage() {
           <div class="header">
             <div class="logo">SmartTracker Cloud Kitchen SOP</div>
             <div class="title">${recipe.title}</div>
-            <div class="description">${recipe.description}</div>
+            <div class="description">${getCleanDescription(recipe)}</div>
           </div>
           
           ${coverImageHtml}
@@ -1023,32 +1074,11 @@ export default function FoodRecipePage() {
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-semibold text-primary shadow-sm mb-4">
-            <ChefHat className="h-4 w-4" /> Cloud Kitchen
-          </div>
-          <h1 className="text-4xl font-black text-on-surface tracking-tight">Food Recipes</h1>
-          <p className="text-on-surface-variant/60 max-w-2xl mt-2 font-medium">
-            Manage your kitchen's intellectual property. Research, refine, and document the perfect measurements and cooking techniques.
-          </p>
-        </div>
-        
-        <Sheet open={showAddDialog} onOpenChange={(open) => {
-          setShowAddDialog(open)
-          if (!open) resetForm()
-        }}>
-          <SheetTrigger asChild>
-            <Button 
-              onClick={resetForm}
-              className="rounded-2xl h-14 px-8 bg-primary hover:bg-primary-dim text-white font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/25 transition-all active:scale-[0.98]"
-            >
-              <Plus className="mr-2 h-5 w-5" />
-              New Recipe
-            </Button>
-          </SheetTrigger>
+    <div className="space-y-6 animate-in fade-in duration-500 pb-16">
+      <Sheet open={showAddDialog} onOpenChange={(open) => {
+        setShowAddDialog(open)
+        if (!open) resetForm()
+      }}>
           <SheetContent side="right" className="sm:max-w-xl border-l border-outline/10 bg-surface/95 backdrop-blur-xl shadow-2xl overflow-y-auto">
             <SheetHeader className="mb-8">
               <SheetTitle className="text-3xl font-black tracking-tight text-on-surface">
@@ -1466,403 +1496,682 @@ export default function FoodRecipePage() {
           </SheetContent>
         </Sheet>
 
-        {/* View Recipe Detail Sheet */}
-        <Sheet open={showViewSheet} onOpenChange={setShowViewSheet}>
-          <SheetContent side="right" className="sm:max-w-xl border-l border-outline/10 bg-surface shadow-2xl overflow-y-auto p-0">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Recipe Details</SheetTitle>
-              <SheetDescription>View complete instructions, method, best practices and packaging steps for this recipe.</SheetDescription>
-            </SheetHeader>
-            {viewingRecipe && (
-              <div className="flex flex-col h-full">
-                <div className="aspect-video relative overflow-hidden shrink-0">
-                  {viewingRecipe.image ? (
-                    <img src={viewingRecipe.image} alt={viewingRecipe.title} className="w-full h-full object-cover" />
+      {/* Main Page: Category-Based Card View */}
+      <div className="space-y-6 max-w-7xl mx-auto">
+        {/* Top Header & Fast Actions */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-surface p-4 sm:p-5 rounded-3xl border border-outline/10 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <ChefHat className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-black text-on-surface tracking-tight">Food Recipes</h1>
+                <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">Cloud Kitchen SOP</Badge>
+              </div>
+              <p className="text-xs text-on-surface-variant/60 font-medium">मानकीकृत रेसिपी, सामग्री अनुपात व किचन संचालन निर्देश</p>
+            </div>
+          </div>
+
+          <Button 
+            onClick={() => {
+              resetForm()
+              setShowAddDialog(true)
+            }}
+            className="rounded-xl h-10 px-4 bg-primary hover:bg-primary-dim text-white font-black uppercase tracking-wider text-xs shadow-md shadow-primary/20 shrink-0"
+          >
+            <Plus className="mr-1.5 h-4 w-4" /> नई रेसिपी जोड़ें
+          </Button>
+        </div>
+
+        {/* Category Filter Chips */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {CATEGORY_TABS.map((tab) => {
+            const count = tab.id === 'all' 
+              ? recipes.length 
+              : recipes.filter(r => getCategory(r.title) === tab.id).length
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSelectedCategory(tab.id)}
+                className={cn(
+                  "px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 border",
+                  selectedCategory === tab.id
+                    ? "bg-primary text-white border-primary shadow-sm shadow-primary/20 font-black"
+                    : "bg-surface text-on-surface-variant hover:text-on-surface hover:bg-surface-container border-outline/10"
+                )}
+              >
+                <span>{tab.icon}</span>
+                <span>{tab.label}</span>
+                <span className={cn(
+                  "px-2 py-0.5 rounded-full text-[10px] font-black",
+                  selectedCategory === tab.id
+                    ? "bg-white/20 text-white"
+                    : "bg-surface-container-high text-on-surface-variant"
+                )}>
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Recipe Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredRecipes.map((recipe) => {
+            const category = getCategory(recipe.title)
+            const cookTime = recipe.fields.find(f => f.label.toLowerCase().includes('cook'))?.value || '15-20 min'
+            const servings = recipe.fields.find(f => f.label.toLowerCase().includes('serv'))?.value || '1-2'
+            const stepCount = recipe.descriptions?.length || 0
+
+            return (
+              <Card 
+                key={recipe._id} 
+                onClick={() => setViewingRecipe(recipe)}
+                className="group border border-outline/10 bg-surface shadow-xs hover:shadow-xl hover:border-primary/40 transition-all duration-300 rounded-3xl overflow-hidden flex flex-col h-full cursor-pointer"
+              >
+                {/* Card Cover Image */}
+                <div className="h-48 w-full overflow-hidden relative shrink-0 bg-surface-container-low">
+                  {recipe.image ? (
+                    <img 
+                      src={recipe.image} 
+                      alt={recipe.title} 
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                   ) : (
-                    <div className="w-full h-full bg-surface-container-high flex items-center justify-center">
-                      <UtensilsCrossed className="h-16 w-16 text-on-surface-variant/20" />
+                    <div className="w-full h-full flex items-center justify-center">
+                      <UtensilsCrossed className="h-10 w-10 text-on-surface-variant/20" />
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => setShowViewSheet(false)}
-                    className="absolute top-6 right-6 h-10 w-10 rounded-full bg-white/20 backdrop-blur-md text-white hover:bg-white/40 border-0"
-                  >
-                    <X className="h-5 w-5" />
-                  </Button>
-                </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+                  
+                  {/* Category Badge over image */}
+                  <div className="absolute top-3 left-3">
+                    <Badge className="bg-black/60 backdrop-blur-md text-white border-white/20 text-[10px] font-bold px-2.5 py-0.5">
+                      {category}
+                    </Badge>
+                  </div>
 
-                <div className="p-6 sm:p-10 space-y-6 sm:space-y-8 flex-1">
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div>
-                      <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-black text-primary uppercase tracking-widest mb-4">
-                        Secret Recipe
-                      </div>
-                      <h2 className="text-2xl sm:text-4xl font-black text-on-surface tracking-tight leading-tight">{viewingRecipe.title}</h2>
-                    </div>
+                  {/* Edit & Delete over image */}
+                  <div className="absolute top-3 right-3 flex gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     <Button 
-                      onClick={() => exportRecipePDF(viewingRecipe)}
-                      className="rounded-2xl h-11 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-[10px] shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 shrink-0 flex items-center gap-2 w-full sm:w-auto justify-center"
+                      size="icon" 
+                      variant="secondary" 
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        editRecipe(recipe)
+                      }}
+                      className="h-8 w-8 rounded-full bg-white text-primary hover:bg-primary hover:text-white border-0 shadow-md"
+                      title="एडिट रेसिपी"
                     >
-                      <Printer className="h-4 w-4" /> Export Hindi PDF
+                      <Pencil className="h-3.5 w-3.5" /> 
+                    </Button>
+                    <Button 
+                      size="icon" 
+                      variant="secondary" 
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDeletingId(recipe._id)
+                        setShowDeleteConfirm(true)
+                      }}
+                      className="h-8 w-8 rounded-full bg-white text-error hover:bg-error hover:text-white border-0 shadow-md"
+                      title="डिलीट रेसिपी"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    {viewingRecipe.fields.map((field, idx) => (
-                      <div key={idx} className="bg-surface-container-low p-4 rounded-3xl border border-outline/5">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/40 mb-1">{field.label}</p>
-                        <p className="text-sm font-bold text-on-surface">{field.value}</p>
-                      </div>
-                    ))}
+                  {/* Quick Specs bottom overlay */}
+                  <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 text-white text-[11px] font-bold">
+                    <span className="bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg flex items-center gap-1 border border-white/10">
+                      <Clock className="h-3 w-3 text-primary-200" /> {cookTime}
+                    </span>
+                    <span className="bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg flex items-center gap-1 border border-white/10">
+                      <Users className="h-3 w-3 text-emerald-300" /> {servings}
+                    </span>
+                    {stepCount > 0 && (
+                      <span className="bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg ml-auto border border-white/10 text-amber-300">
+                        {stepCount} चरण
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Card Content */}
+                <CardContent className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                  <div className="space-y-2">
+                    <h3 className="text-base font-black text-on-surface tracking-tight group-hover:text-primary transition-colors line-clamp-1">
+                      {recipe.title}
+                    </h3>
+                    <p className="text-on-surface-variant/70 text-xs line-clamp-2 font-medium leading-relaxed">
+                      {getCleanDescription(recipe)}
+                    </p>
                   </div>
 
-                  {/* Dynamic Portion & Ingredient Cost Scaler */}
-                  <div className="p-6 rounded-[2.5rem] bg-primary/5 border border-primary/10 space-y-6">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                      <div>
-                        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-primary flex items-center gap-2">
-                          <Calculator className="h-4 w-4 text-primary" /> Portion & Ingredient Scaler
-                        </h3>
-                        <p className="text-[9px] font-bold text-on-surface-variant/50 uppercase mt-1 tracking-wider">
-                          Perfect measurement scaling optimized for {viewingRecipe.title}
-                        </p>
+                  <div className="pt-2 border-t border-outline/10 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px] text-on-surface-variant/60 font-semibold">
+                      <span>कच्चा माल व माप:</span>
+                      <span className="font-bold text-primary">मानकीकृत SOP</span>
+                    </div>
+
+                    <Button 
+                      onClick={() => setViewingRecipe(recipe)}
+                      className="w-full rounded-xl h-10 font-black text-xs bg-primary/10 hover:bg-primary text-primary hover:text-white transition-all gap-1.5 shadow-none"
+                    >
+                      <span>रेसिपी विवरण व सामग्री देखें</span>
+                      <span className="text-base leading-none">→</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
+
+          {filteredRecipes.length === 0 && (
+            <div className="col-span-full py-16 flex flex-col items-center justify-center text-center bg-surface rounded-3xl border border-outline/10 p-8">
+              <div className="h-16 w-16 rounded-2xl bg-surface-container-low flex items-center justify-center mb-3">
+                <UtensilsCrossed className="h-8 w-8 text-on-surface-variant/30" />
+              </div>
+              <h3 className="text-base font-black text-on-surface">इस श्रेणी में कोई रेसिपी नहीं मिली</h3>
+              <p className="text-on-surface-variant/60 max-w-sm mt-1 text-xs font-medium">
+                कृपया दूसरी श्रेणी चुनें या नई रेसिपी जोड़ें।
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedCategory('all')}
+                className="mt-4 rounded-xl text-xs font-bold"
+              >
+                सभी श्रेणियां देखें
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* True Full-Page Dedicated View for Recipe Details */}
+      {viewingRecipe && (
+        <div 
+          className="fixed inset-0 z-50 w-full h-full bg-surface flex flex-col overflow-hidden animate-in fade-in duration-200"
+        >
+          {/* Top Edge-to-Edge Sticky Navigation Bar */}
+          <header className="w-full border-b border-outline/10 bg-surface/95 backdrop-blur-md sticky top-0 z-30 shrink-0">
+            <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4">
+              {/* Left: Back Button & Title */}
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setViewingRecipe(null)}
+                  className="rounded-xl h-9 sm:h-10 px-2.5 sm:px-3.5 text-xs font-bold gap-1.5 border-outline/20 hover:bg-primary/10 hover:text-primary transition-all shrink-0"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span className="hidden sm:inline">वापस सभी रेसिपी</span>
+                  <span className="sm:hidden">वापस</span>
+                </Button>
+
+                <div className="h-4 w-px bg-outline/20 hidden sm:block" />
+
+                <div className="min-w-0 flex items-center gap-2">
+                  <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 shrink-0 hidden md:inline-flex">
+                    {getCategory(viewingRecipe.title)}
+                  </Badge>
+                  <h2 className="text-sm sm:text-base md:text-lg font-black text-on-surface truncate">
+                    {viewingRecipe.title}
+                  </h2>
+                </div>
+              </div>
+
+              {/* Right: Actions */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <Button 
+                  onClick={() => exportRecipePDF(viewingRecipe)}
+                  size="sm"
+                  className="rounded-xl h-9 px-2.5 sm:px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Export PDF</span>
+                </Button>
+                <Button 
+                  onClick={() => editRecipe(viewingRecipe)}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl h-9 px-2.5 sm:px-3 border-outline/20 hover:bg-primary/10 hover:text-primary font-bold text-xs gap-1.5"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">एडिट</span>
+                </Button>
+                <Button 
+                  onClick={() => setViewingRecipe(null)}
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full bg-surface-container-high text-on-surface hover:bg-error/10 hover:text-error transition-colors"
+                  title="बंद करें (Close)"
+                >
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Mobile Sub-Header specs bar */}
+            <div className="max-w-6xl mx-auto px-4 pb-2 flex md:hidden items-center gap-2 text-[11px] font-bold text-on-surface-variant/70 overflow-x-auto no-scrollbar">
+              <span className="bg-primary/10 text-primary px-2 py-0.5 rounded text-[10px] font-black shrink-0">
+                {getCategory(viewingRecipe.title)}
+              </span>
+              <span>⏱️ {viewingRecipe.fields.find(f => f.label.toLowerCase().includes('cook'))?.value || '15 min'}</span>
+              <span>•</span>
+              <span>👥 {viewingRecipe.fields.find(f => f.label.toLowerCase().includes('serv'))?.value || '1-2'}</span>
+              <span>•</span>
+              <span className="text-primary font-bold">📋 {viewingRecipe.descriptions?.length || 0} स्टेप्स</span>
+            </div>
+
+            {/* Navigation Tabs Bar */}
+            <div className="border-t border-outline/10 bg-surface-container-low/90 backdrop-blur-xs">
+              <div className="max-w-6xl mx-auto px-3 sm:px-6 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('steps')}
+                  className={cn(
+                    "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0",
+                    activeDetailTab === 'steps'
+                      ? "bg-primary text-white shadow-xs font-black"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                  )}
+                >
+                  <span>👨‍🍳</span>
+                  <span>1. विधि (Step-by-Step)</span>
+                  <span className={cn(
+                    "px-1.5 py-0.2 rounded-full text-[10px] font-black",
+                    activeDetailTab === 'steps' ? "bg-white/20 text-white" : "bg-surface-container-high text-on-surface-variant"
+                  )}>
+                    {viewingRecipe.descriptions?.length || 0}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('ingredients')}
+                  className={cn(
+                    "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0",
+                    activeDetailTab === 'ingredients'
+                      ? "bg-primary text-white shadow-xs font-black"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                  )}
+                >
+                  <span>📋</span>
+                  <span>2. सामग्री व नाप (Scaler)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('tips')}
+                  className={cn(
+                    "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0",
+                    activeDetailTab === 'tips'
+                      ? "bg-primary text-white shadow-xs font-black"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                  )}
+                >
+                  <span>💡</span>
+                  <span>3. सीक्रेट टिप्स व सावधानियां</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('sop')}
+                  className={cn(
+                    "px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 sm:gap-2 shrink-0",
+                    activeDetailTab === 'sop'
+                      ? "bg-primary text-white shadow-xs font-black"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                  )}
+                >
+                  <span>📦</span>
+                  <span>4. पैकेजिंग व वीडियो</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Full Page Scrollable Content */}
+          <main className="flex-1 overflow-y-auto w-full">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 py-5 sm:py-8 space-y-6">
+              {/* Compact Overview Card */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 p-4 sm:p-5 rounded-3xl bg-surface-container-low border border-outline/10">
+                <div className="w-full sm:w-48 h-48 sm:h-36 rounded-2xl overflow-hidden relative shrink-0 bg-surface shadow-xs">
+                  {viewingRecipe.image ? (
+                    <img src={viewingRecipe.image} alt={viewingRecipe.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <UtensilsCrossed className="h-8 w-8 text-on-surface-variant/20" />
+                    </div>
+                  )}
+                  <div className="absolute bottom-2 left-2 right-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-0.5 rounded-lg text-center">
+                    📸 प्रस्तुति स्टैंडर्ड
+                  </div>
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-2">
+                  <h3 className="text-lg sm:text-xl font-black text-on-surface">{viewingRecipe.title}</h3>
+                  <p className="text-xs sm:text-sm text-on-surface-variant/80 font-medium leading-relaxed">
+                    {getCleanDescription(viewingRecipe)}
+                  </p>
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    {viewingRecipe.fields.map((f, idx) => (
+                      <span key={idx} className="bg-surface px-2.5 py-1 rounded-lg text-[11px] font-bold border border-outline/10 text-on-surface">
+                        <span className="text-on-surface-variant/60">{f.label}:</span> <span className="text-primary">{f.value}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tab 1: Step-by-Step Cooking Instructions */}
+              {activeDetailTab === 'steps' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-outline/10">
+                    <h4 className="text-sm font-black uppercase tracking-wider text-on-surface flex items-center gap-2">
+                      <UtensilsCrossed className="h-4 w-4 text-primary" /> क्रमवार बनाने की विधि (Step-by-Step Method)
+                    </h4>
+                    <span className="text-xs font-bold text-on-surface-variant/60">
+                      कुल {viewingRecipe.descriptions?.length || 0} स्टेप्स
+                    </span>
+                  </div>
+
+                  {viewingRecipe.descriptions && viewingRecipe.descriptions.length > 0 ? (
+                    <div className="space-y-5">
+                      {viewingRecipe.descriptions.map((block, idx) => (
+                        <div 
+                          key={idx} 
+                          className="p-5 sm:p-6 rounded-3xl bg-surface border border-outline/10 shadow-xs space-y-4 hover:border-primary/30 transition-all"
+                        >
+                          {/* Step Header */}
+                          <div className="flex items-start sm:items-center justify-between gap-3 pb-3 border-b border-outline/10 flex-wrap">
+                            <div className="flex items-center gap-2.5">
+                              <span className="h-7 w-7 rounded-full bg-primary text-white flex items-center justify-center text-xs font-black shrink-0">
+                                {idx + 1}
+                              </span>
+                              <h5 className="text-sm sm:text-base font-black text-on-surface">
+                                {block.title || `स्टेप ${idx + 1}`}
+                              </h5>
+                            </div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2.5 py-0.5 rounded-full">
+                              Step {idx + 1} of {viewingRecipe.descriptions?.length}
+                            </span>
+                          </div>
+
+                          {/* Left: Image, Right: Text Description */}
+                          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                            {block.image ? (
+                              <div className="md:col-span-5 w-full">
+                                <div className="aspect-[4/3] sm:aspect-video md:aspect-[4/3] w-full rounded-2xl overflow-hidden border border-outline/10 shadow-xs relative group bg-surface-container-low">
+                                  <img 
+                                    src={block.image} 
+                                    alt={block.title || `Step ${idx + 1}`} 
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                                  />
+                                  <div className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
+                                    📸 स्टेप {idx + 1}
+                                  </div>
+                                </div>
+                              </div>
+                            ) : null}
+
+                            <div className={cn(
+                              "space-y-2",
+                              block.image ? "md:col-span-7" : "md:col-span-12"
+                            )}>
+                              <div className="text-on-surface-variant text-xs sm:text-sm font-medium leading-relaxed">
+                                {renderStepText(block.text)}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-6 rounded-3xl bg-surface border border-outline/10 text-on-surface-variant text-sm font-medium leading-relaxed">
+                      {renderStepText(viewingRecipe.description)}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 2: Ingredients & Portion Scaler */}
+              {activeDetailTab === 'ingredients' && (
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-3xl bg-surface-container-low border border-outline/10">
+                    <div>
+                      <h4 className="text-sm font-black uppercase tracking-wider text-primary flex items-center gap-2">
+                        <Calculator className="h-4 w-4" /> पोर्शन व नाप स्केलर (Portion Scaler)
+                      </h4>
+                      <p className="text-[11px] font-semibold text-on-surface-variant/60 mt-0.5">
+                        सर्विंग संख्या बदलें — कच्चा माल व लागत अपने आप कैलकुलेट होगी
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 4, 10].map(n => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setServingsCount(n)}
+                            className={cn(
+                              "px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all",
+                              servingsCount === n
+                                ? "bg-primary text-white font-black shadow-xs"
+                                : "bg-surface hover:bg-surface-container text-on-surface border border-outline/10"
+                            )}
+                          >
+                            {n}P
+                          </button>
+                        ))}
                       </div>
-                      
-                      {/* Portion Counter Controls */}
-                      <div className="flex items-center bg-white/60 dark:bg-black/20 p-1.5 rounded-2xl border border-outline/5 shrink-0">
+
+                      <div className="flex items-center bg-surface p-1 rounded-xl border border-outline/10">
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setServingsCount(prev => Math.max(1, prev - 1))}
-                          className="h-8 w-8 rounded-xl text-on-surface-variant hover:text-primary transition-all shrink-0 animate-none hover:bg-transparent"
+                          className="h-8 w-8 rounded-lg text-on-surface-variant hover:text-primary"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </Button>
-                        <span className="text-sm font-black text-on-surface px-4 text-center min-w-[2.5rem]">
-                          {servingsCount} {servingsCount === 1 ? 'Person' : 'People'}
+                        <span className="text-xs font-black text-on-surface px-3 min-w-[2.5rem] text-center">
+                          {servingsCount} {servingsCount === 1 ? 'प्लेट' : 'प्लेट्स'}
                         </span>
                         <Button
                           size="icon"
                           variant="ghost"
                           onClick={() => setServingsCount(prev => prev + 1)}
-                          className="h-8 w-8 rounded-xl text-on-surface-variant hover:text-primary transition-all shrink-0 animate-none hover:bg-transparent"
+                          className="h-8 w-8 rounded-lg text-on-surface-variant hover:text-primary"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Ingredients Table */}
-                    <div className="bg-surface rounded-3xl border border-outline/5 overflow-hidden shadow-sm">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead>
-                            <tr className="bg-surface-container-low/50 border-b border-outline/5 text-[9px] font-black uppercase tracking-wider text-on-surface-variant/40">
-                              <th className="py-3 px-4">Ingredient Spec</th>
-                              <th className="py-3 px-4 text-right">Base / Portion</th>
-                              <th className="py-3 px-4 text-right">Scaled Total</th>
-                              <th className="py-3 px-4 text-right">Est Cost</th>
+                  <div className="rounded-3xl border border-outline/10 overflow-hidden bg-surface shadow-xs">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-surface-container-low border-b border-outline/10 text-[10px] font-black uppercase tracking-wider text-on-surface-variant/60">
+                            <th className="py-3 px-4">सामग्री (Ingredient)</th>
+                            <th className="py-3 px-3 text-right">1 पोर्शन नाप</th>
+                            <th className="py-3 px-3 text-right">कुल नाप ({servingsCount} प्लेट)</th>
+                            <th className="py-3 px-4 text-right">अनुमानित लागत</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-outline/5 font-semibold text-on-surface">
+                          {getIngredientsForRecipe(viewingRecipe.title, servingsCount).map((ing, idx) => (
+                            <tr key={idx} className="hover:bg-surface-container-low/50 transition-colors">
+                              <td className="py-2.5 px-4 text-on-surface font-medium">{ing.name}</td>
+                              <td className="py-2.5 px-3 text-right text-on-surface-variant/60 text-[11px]">{ing.baseQty}{ing.unit}</td>
+                              <td className="py-2.5 px-3 text-right text-primary font-black text-xs">{ing.scaledQty}{ing.unit}</td>
+                              <td className="py-2.5 px-4 text-right text-emerald-600 font-extrabold text-xs">₹{ing.totalCost.toFixed(1)}</td>
                             </tr>
-                          </thead>
-                          <tbody className="divide-y divide-outline/5 font-bold text-on-surface">
-                            {getIngredientsForRecipe(viewingRecipe.title, servingsCount).map((ing, idx) => (
-                              <tr key={idx} className="hover:bg-surface-container-low/30 transition-colors">
-                                <td className="py-2.5 px-4 font-semibold text-on-surface-variant">{ing.name}</td>
-                                <td className="py-2.5 px-4 text-right text-on-surface-variant/60">{ing.baseQty}{ing.unit}</td>
-                                <td className="py-2.5 px-4 text-right text-primary font-black">{ing.scaledQty}{ing.unit}</td>
-                                <td className="py-2.5 px-4 text-right text-emerald-600 font-extrabold">₹{ing.totalCost.toFixed(1)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {/* Operational Metrics summary */}
-                    <div className="grid grid-cols-2 gap-4 pt-2">
-                      <div className="bg-white/40 dark:bg-black/10 p-3 rounded-2xl border border-outline/5">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-on-surface-variant/40 block">Total Batch weight</span>
-                        <span className="text-xs font-black text-on-surface mt-1 block">
-                          {(getIngredientsForRecipe(viewingRecipe.title, servingsCount).reduce((acc, i) => acc + i.scaledQty, 0) / 1000).toFixed(2)} kg
-                        </span>
-                      </div>
-                      <div className="bg-white/40 dark:bg-black/10 p-3 rounded-2xl border border-outline/5">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-on-surface-variant/40 block">Est. Cost to Procure</span>
-                        <span className="text-xs font-black text-emerald-600 mt-1 block">
-                          ₹{getIngredientsForRecipe(viewingRecipe.title, servingsCount).reduce((acc, i) => acc + i.totalCost, 0).toFixed(0)}
-                        </span>
-                      </div>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
 
-                  <div className="space-y-6">
-                    <h3 className="text-xs font-black uppercase tracking-[0.2em] text-primary">Instructions & Method</h3>
-                    {viewingRecipe.descriptions && viewingRecipe.descriptions.length > 0 ? (
-                      <div className="space-y-6">
-                        {viewingRecipe.descriptions.map((block, idx) => (
-                          <div key={idx} className="space-y-3 p-5 rounded-[2rem] bg-surface-container-low border border-outline/5">
-                            {block.title && (
-                              <h4 className="text-sm font-black text-primary uppercase tracking-wider">{block.title}</h4>
-                            )}
-                            <div className="text-on-surface-variant leading-relaxed font-medium text-sm">
-                              {renderStepText(block.text)}
-                            </div>
-                            {block.image && (
-                              <div className="mt-3 aspect-video rounded-2xl overflow-hidden border border-outline/5 shadow-md">
-                                <img src={block.image} alt={block.title || 'Instruction Image'} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-on-surface-variant leading-relaxed font-medium">
-                        {renderStepText(viewingRecipe.description)}
-                      </div>
-                    )}
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <div className="bg-surface-container-low p-4 rounded-3xl border border-outline/10 text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant/60 block">कुल बैच वजन (Total Weight)</span>
+                      <span className="text-base sm:text-lg font-black text-on-surface mt-0.5 block">
+                        {(getIngredientsForRecipe(viewingRecipe.title, servingsCount).reduce((acc, i) => acc + i.scaledQty, 0) / 1000).toFixed(2)} kg
+                      </span>
+                    </div>
+                    <div className="bg-emerald-50 dark:bg-emerald-950/30 p-4 rounded-3xl border border-emerald-200/50 text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 block">कुल सामग्री लागत (Estimated Cost)</span>
+                      <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                        ₹{getIngredientsForRecipe(viewingRecipe.title, servingsCount).reduce((acc, i) => acc + i.totalCost, 0).toFixed(0)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 3: Dos & Don'ts */}
+              {activeDetailTab === 'tips' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="p-5 sm:p-6 rounded-3xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-400 flex items-center gap-2">
+                      <CheckCircle className="h-4 w-4 text-emerald-600" /> सर्वोत्तम अभ्यास (The Dos - अवश्य करें)
+                    </h4>
+                    <div className="space-y-2.5">
+                      {(viewingRecipe.dos || []).filter(d => d.trim()).map((item, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 text-xs font-medium text-emerald-950 dark:text-emerald-200 leading-relaxed">
+                          <span className="h-4 w-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 text-[10px] font-black mt-0.5">✓</span>
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
-                  {/* Dos and Don'ts Display */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-                    {viewingRecipe.dos?.some(d => d.trim()) && (
-                      <div className="space-y-4">
-                        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-emerald-500 flex items-center gap-2">
-                           <CheckCircle className="h-3 w-3" /> Best Practices (Dos)
-                        </h3>
-                        <div className="space-y-3">
-                          {viewingRecipe.dos.filter(d => d.trim()).map((item, idx) => (
-                            <div key={idx} className="flex gap-3 p-3 rounded-2xl bg-emerald-50/30 border border-emerald-100/20 text-xs font-bold text-emerald-900 leading-tight">
-                               <div className="h-4 w-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 text-[10px]">✓</div>
-                               {item}
-                            </div>
-                          ))}
+                  <div className="p-5 sm:p-6 rounded-3xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-400 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-rose-600" /> सावधानियां व गलतियां (The Don'ts - न करें)
+                    </h4>
+                    <div className="space-y-2.5">
+                      {(viewingRecipe.donts || []).filter(d => d.trim()).map((item, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 text-xs font-medium text-rose-950 dark:text-rose-200 leading-relaxed">
+                          <span className="h-4 w-4 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 text-[10px] font-black mt-0.5">✗</span>
+                          <span>{item}</span>
                         </div>
-                      </div>
-                    )}
-                    {viewingRecipe.donts?.some(d => d.trim()) && (
-                      <div className="space-y-4">
-                        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-rose-500 flex items-center gap-2">
-                           <AlertCircle className="h-3 w-3" /> Critical Redlines (Don'ts)
-                        </h3>
-                        <div className="space-y-3">
-                          {viewingRecipe.donts.filter(d => d.trim()).map((item, idx) => (
-                            <div key={idx} className="flex gap-3 p-3 rounded-2xl bg-rose-50/30 border border-rose-100/20 text-xs font-bold text-rose-900 leading-tight">
-                               <div className="h-4 w-4 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 text-[10px]">×</div>
-                               {item}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                      ))}
+                    </div>
                   </div>
+                </div>
+              )}
 
-                  {/* Dynamic Others SOP Blocks Display */}
+              {/* Tab 4: Packaging SOPs & Video Tutorials */}
+              {activeDetailTab === 'sop' && (
+                <div className="space-y-6">
                   {viewingRecipe.others && viewingRecipe.others.length > 0 && (
-                    <div className="space-y-6 pt-4">
-                      <h3 className="text-xs font-black uppercase tracking-[0.2em] text-primary">Other tips, Prep & packaging (Others)</h3>
-                      <div className="space-y-4">
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-black uppercase tracking-wider text-on-surface flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-amber-500" /> पैकेजिंग व क्लाउड किचन SOP निर्देश
+                      </h4>
+                      <div className="space-y-3">
                         {viewingRecipe.others.map((block, idx) => (
-                          <div key={idx} className="space-y-3 p-5 rounded-[2rem] bg-surface-container-low border border-outline/5 relative">
-                            <div className="flex justify-between items-start gap-4">
-                              <h4 className="text-sm font-black text-primary uppercase tracking-wider">{block.title}</h4>
+                          <div key={idx} className="p-5 rounded-3xl bg-surface border border-outline/10 space-y-3">
+                            <div className="flex items-center justify-between gap-3 pb-2 border-b border-outline/10">
+                              <h5 className="text-xs sm:text-sm font-black text-primary">{block.title}</h5>
                               {block.videoUrl && (
-                                <a 
-                                  href={block.videoUrl} 
-                                  target="_blank" 
-                                  rel="noopener noreferrer" 
-                                  className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-primary bg-primary/10 hover:bg-primary/20 px-2.5 py-1 rounded-full transition-all"
-                                >
-                                  <Youtube className="h-3 w-3" /> YouTube Video
+                                <a href={block.videoUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                                  <Youtube className="h-3 w-3" /> वीडियो लिंक
                                 </a>
                               )}
                             </div>
-                            <div className="text-on-surface-variant leading-relaxed font-medium text-sm">
-                              {renderStepText(block.text)}
-                            </div>
-                            {block.image && (
-                              <div className="mt-3 aspect-video rounded-2xl overflow-hidden border border-outline/5 shadow-md">
-                                <img src={block.image} alt={block.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                              {block.image ? (
+                                <div className="md:col-span-5 w-full">
+                                  <div className="aspect-[4/3] sm:aspect-video md:aspect-[4/3] w-full rounded-2xl overflow-hidden border border-outline/10">
+                                    <img src={block.image} alt={block.title} className="w-full h-full object-cover" />
+                                  </div>
+                                </div>
+                              ) : null}
+                              <div className={cn("space-y-2", block.image ? "md:col-span-7" : "md:col-span-12")}>
+                                <div className="text-xs sm:text-sm text-on-surface-variant font-medium leading-relaxed">
+                                  {renderStepText(block.text)}
+                                </div>
                               </div>
-                            )}
+                            </div>
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Video Tutorials Display */}
                   {viewingRecipe.videos?.some(v => v.url.trim()) && (
-                    <div className="space-y-4 pt-6">
-                      <h3 className="text-xs font-black uppercase tracking-[0.2em] text-primary flex items-center gap-2">
-                         <Youtube className="h-3 w-3" /> Video Masterclasses
-                      </h3>
-                      <div className="grid grid-cols-1 gap-3">
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-black uppercase tracking-wider text-on-surface flex items-center gap-2">
+                        <Youtube className="h-4 w-4 text-rose-600" /> वीडियो मास्टरक्लास (Video Tutorials)
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {viewingRecipe.videos.filter(v => v.url.trim()).map((video, idx) => (
-                          <a 
-                            key={idx} 
-                            href={video.url} 
-                            target="_blank" 
+                          <a
+                            key={idx}
+                            href={video.url}
+                            target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between p-4 rounded-2xl bg-surface-container-low hover:bg-primary/5 border border-outline/5 hover:border-primary/20 transition-all group"
+                            className="flex items-center gap-3 p-4 rounded-2xl bg-surface border border-outline/10 hover:border-rose-300 hover:shadow-sm transition-all group"
                           >
-                            <div className="flex items-center gap-4">
-                               <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all">
-                                  <Youtube className="h-5 w-5" />
-                               </div>
-                               <div>
-                                  <p className="text-xs font-black text-on-surface">{video.label || 'Tutorial Reference'}</p>
-                                  <p className="text-[10px] font-bold text-on-surface-variant/40 mt-0.5">Click to view on YouTube</p>
-                               </div>
+                            <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition-all shrink-0">
+                              <Youtube className="h-5 w-5" />
                             </div>
-                            <Link className="h-4 w-4 text-on-surface-variant/20 group-hover:text-primary transition-colors" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-black text-on-surface truncate">{video.label || 'Video Tutorial'}</p>
+                              <p className="text-[10px] font-bold text-on-surface-variant/50 flex items-center gap-1 mt-0.5">
+                                <span>YouTube पर देखें</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </p>
+                            </div>
                           </a>
                         ))}
                       </div>
                     </div>
                   )}
                 </div>
-
-                <div className="p-8 border-t border-outline/5 bg-surface-container-lowest flex gap-3">
-                  <Button 
-                    onClick={() => {
-                      setShowViewSheet(false)
-                      editRecipe(viewingRecipe)
-                    }}
-                    className="flex-1 h-14 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20"
-                  >
-                    <Pencil className="mr-2 h-4 w-4" /> Edit Details
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setShowViewSheet(false)}
-                    className="h-14 px-8 rounded-2xl border-outline/10 font-black uppercase tracking-widest text-[10px]"
-                  >
-                    Close
-                  </Button>
-                </div>
-              </div>
-            )}
-          </SheetContent>
-        </Sheet>
-      </div>
-
-      {/* Recipes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-        {recipes.map((recipe) => (
-          <Card 
-            key={recipe._id} 
-            onClick={() => {
-              setViewingRecipe(recipe)
-              setShowViewSheet(true)
-            }}
-            className="group border-outline/10 bg-surface/50 backdrop-blur-md shadow-md hover:shadow-xl hover:translate-y-[-4px] transition-all duration-500 rounded-3xl overflow-hidden flex flex-col h-full cursor-pointer"
-          >
-            <div className="h-36 w-full overflow-hidden relative shrink-0">
-              {recipe.image ? (
-                <img 
-                  src={recipe.image} 
-                  alt={recipe.title} 
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-              ) : (
-                <div className="w-full h-full bg-surface-container-high flex items-center justify-center">
-                  <UtensilsCrossed className="h-8 w-8 text-on-surface-variant/20" />
-                </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-60" />
-              <div className="absolute top-3 right-3 flex gap-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300">
-                <Button 
-                  size="icon" 
-                  variant="secondary" 
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    editRecipe(recipe)
-                  }}
-                  className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-md text-primary hover:bg-primary hover:text-white border-0 shadow-md transition-all active:scale-95"
+            </div>
+          </main>
+
+          {/* Bottom Edge-to-Edge Sticky Action Bar */}
+          <footer className="w-full border-t border-outline/10 bg-surface/95 backdrop-blur-md px-4 sm:px-6 py-2.5 sm:py-3 shrink-0">
+            <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 w-full">
+              <div className="text-xs font-bold text-on-surface-variant/60 hidden sm:block">
+                SmartTracker Cloud Kitchen Master Recipe SOP
+              </div>
+              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+                <Button
+                  onClick={() => setViewingRecipe(null)}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl h-9 sm:h-10 px-4 text-xs font-bold gap-1.5 flex-1 sm:flex-initial"
                 >
-                  <Pencil className="h-4 w-4" /> 
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>वापस रेसिपी लिस्ट</span>
                 </Button>
-                <Button 
-                  size="icon" 
-                  variant="secondary" 
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setDeletingId(recipe._id)
-                    setShowDeleteConfirm(true)
-                  }}
-                  className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-md text-error hover:bg-error hover:text-white border-0 shadow-md transition-all active:scale-95"
+                <Button
+                  onClick={() => exportRecipePDF(viewingRecipe)}
+                  size="sm"
+                  className="rounded-xl h-9 sm:h-10 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 flex-1 sm:flex-initial"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Printer className="h-4 w-4" />
+                  <span>प्रिंट / PDF</span>
                 </Button>
               </div>
             </div>
-
-            <CardContent className="p-5 flex-1 flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                <div className="flex justify-between items-start gap-2">
-                  <h3 className="text-base font-black text-on-surface tracking-tight group-hover:text-primary transition-colors duration-300 line-clamp-1">{recipe.title}</h3>
-                  {recipe.descriptions && recipe.descriptions.length > 0 && (
-                    <Badge variant="secondary" className="bg-primary/5 text-primary text-[8px] uppercase font-black tracking-widest px-2 py-0.5 rounded-full shrink-0">
-                      {recipe.descriptions.length} {recipe.descriptions.length === 1 ? 'Step' : 'Steps'}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-on-surface-variant/60 text-xs line-clamp-2 font-medium leading-relaxed">
-                  {recipe.description}
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  {recipe.fields.slice(0, 2).map((field, idx) => (
-                    <div key={idx} className="bg-surface-container-low/40 p-2 rounded-xl border border-outline/5 flex flex-col justify-center">
-                      <span className="text-[8px] font-black uppercase tracking-wider text-on-surface-variant/40 line-clamp-1">{field.label}</span>
-                      <span className="text-[11px] font-bold text-on-surface mt-0.5 truncate">{field.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-outline/5">
-                  <div className="flex -space-x-1.5">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="h-6 w-6 rounded-full border border-surface bg-primary/10 flex items-center justify-center text-[8px] font-bold text-primary">
-                        {String.fromCharCode(64 + i)}
-                      </div>
-                    ))}
-                  </div>
-                  
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => {
-                      setViewingRecipe(recipe)
-                      setShowViewSheet(true)
-                    }}
-                    className="rounded-lg h-8 px-3 font-black uppercase tracking-wider text-[9px] text-primary hover:bg-primary/10 transition-all"
-                  >
-                    View Tutorial
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-
-        {recipes.length === 0 && (
-          <div className="col-span-full py-32 flex flex-col items-center justify-center text-center">
-            <div className="h-24 w-24 rounded-full bg-surface-container-low flex items-center justify-center mb-6">
-              <UtensilsCrossed className="h-10 w-10 text-on-surface-variant/20" />
-            </div>
-            <h3 className="text-2xl font-black text-on-surface">No Recipes Found</h3>
-            <p className="text-on-surface-variant/60 max-w-sm mt-2 font-medium">
-              Start documenting your kitchen's secret sauce by clicking 'New Recipe' above.
-            </p>
-          </div>
-        )}
-      </div>
+          </footer>
+        </div>
+      )}
       {/* Delete Confirmation Sheet */}
       <Sheet open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <SheetContent side="bottom" className="h-[280px] border-t bg-surface shadow-2xl rounded-t-[32px]">

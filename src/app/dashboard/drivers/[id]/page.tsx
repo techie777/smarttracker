@@ -37,17 +37,17 @@ export default function DriverProfilePage() {
   const router = useRouter()
   const driverId = (params?.id as string) || 'vinay'
 
-  const isAaryan = driverId.toLowerCase().includes('aaryan') || driverId.toLowerCase().includes('vernekar')
+  const isJitendra = driverId.toLowerCase().includes('jitendra') || driverId.toLowerCase().includes('goswami') || driverId.toLowerCase().includes('aaryan') || driverId.toLowerCase().includes('vernekar') || driverId === '6b09477b51929ef0a8c2190d'
   
   // Driver Details
   const driver = useMemo(() => {
-    if (isAaryan) {
+    if (isJitendra) {
       return {
-        id: 'aaryan_id',
-        username: 'aaryan',
-        name: 'Aaryan Vernekar',
-        phone: '+91 9876543211',
-        email: 'aaryan.fleet@smarttracker.in',
+        id: '6b09477b51929ef0a8c2190d',
+        username: 'jitendra',
+        name: 'Jitendra Goswami',
+        phone: '+91 7909565772',
+        email: 'jitendra.fleet@smarttracker.in',
         joiningDate: '01 Feb 2024',
         status: 'Active',
         assignedVehicle: {
@@ -244,7 +244,7 @@ export default function DriverProfilePage() {
         ]
       }
     }
-  }, [isAaryan])
+  }, [isJitendra])
 
   const [selectedDoc, setSelectedDoc] = useState<DriverKYCDoc | null>(null)
 

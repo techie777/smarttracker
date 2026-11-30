@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
+import { createAdminNotification } from '@/lib/notifications'
 
 export async function GET() {
   try {
@@ -44,6 +45,18 @@ export async function POST(req: Request) {
       { $set: updateData },
       { upsert: true }
     )
+
+    // Notify Admin about dairy vendor daily entry
+    await createAdminNotification({
+      type: 'dairy',
+      priority: 'medium',
+      title: `🥛 डेयरी फार्म दैनिक अपडेट (${updateData.date})`,
+      message: `${updateData.loggedBy || 'सौरभ सिंह परमार'} ने ${updateData.date} का डेयरी बहीखाता अपडेट किया: दूध ${updateData.totalLiters || 0} L, कुल बिक्री ₹${(Number(updateData.grossRevenue) || 0).toLocaleString('en-IN')}, चारा/खर्च ₹${(Number(updateData.totalExpense) || 0).toLocaleString('en-IN')}, शुद्ध लाभ ₹${(Number(updateData.netProfit) || 0).toLocaleString('en-IN')} (50% शेयर ₹${(Number(updateData.myShare50) || 0).toLocaleString('en-IN')})।`,
+      targetId: updateData.date,
+      targetType: 'dairy',
+      vendorName: updateData.loggedBy || 'सौरभ सिंह परमार',
+      vendorRole: 'milk_vendor'
+    })
 
     return NextResponse.json({ success: true, log: updateData })
   } catch (error: any) {

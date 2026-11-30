@@ -60,7 +60,7 @@ const INITIAL_ROLES: RolePermissionConfig[] = [
     id: 'cab_vendor',
     name: 'Cab Vendor',
     nameHindi: 'कैब वेंडर / ड्राइवर',
-    assignedUser: 'Vinay Dobre (Swift Dzire) / Aaryan Vernekar (Hyundai Aura)',
+    assignedUser: 'Vinay Dobre (Swift Dzire) / Jitendra Goswami (Hyundai Aura)',
     assignedAsset: 'Swift Dzire (MP09DS6685) या Hyundai Aura (MP09BH7647)',
     color: 'border-sky-200 bg-sky-50/30',
     badgeBg: 'bg-sky-100 text-sky-700',

@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Plus, FileText, Download, Eye, Trash2, Upload, User, UserPlus, Image as ImageIcon, ChevronRight, FileCheck, Users, Car, Edit, ShieldCheck, FileSearch, Ruler, Wallet, CheckCircle, PlusCircle, X, RefreshCw, Gauge } from 'lucide-react'
+import { Plus, FileText, Download, Eye, Trash2, Upload, User, UserPlus, Image as ImageIcon, ChevronRight, FileCheck, Users, Car, Edit, ShieldCheck, FileSearch, Ruler, Wallet, CheckCircle, PlusCircle, X, RefreshCw, Gauge, ArrowLeft, Phone, CheckCircle2 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -97,6 +97,8 @@ function VehiclesContent() {
   const [showProfileSheet, setShowProfileSheet] = useState(false)
   const [isSyncingProfile, setIsSyncingProfile] = useState(false)
   const [vehicleStats, setVehicleStats] = useState<any>(null)
+  const [isAssigningDriver, setIsAssigningDriver] = useState(false)
+  const [assignMessage, setAssignMessage] = useState('')
   
   // Confirmation state
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -123,7 +125,7 @@ function VehiclesContent() {
       const response = await fetch('/api/users')
       const data = await response.json()
       const isDemo = response.headers.get('X-Is-Demo-Data') === 'true'
-      const serverDrivers = data.filter((user: any) => user.role === 'driver')
+      const serverDrivers = data.filter((user: any) => user.role === 'driver' || user.role === 'cab_vendor')
       setDrivers(mergeWithMock('drivers', serverDrivers, isDemo))
     } catch (error) {
       console.error('Failed to fetch drivers:', error)
@@ -338,7 +340,7 @@ function VehiclesContent() {
       const totalRunning = Math.max(0, currentOdometer - (vehicle.baseReading || 0))
 
       // Identify active driver
-      const activeDriver = drivers.find(d => d._id?.toString() === vehicle.driverId?.toString())
+      const activeDriver = (vehicle.driver as any) || drivers.find(d => d._id?.toString() === vehicle.driverId?.toString())
 
       setVehicleStats({
         currentOdometer,
@@ -351,6 +353,37 @@ function VehiclesContent() {
       console.error('Failed to sync vehicle profile:', error)
     } finally {
       setIsSyncingProfile(false)
+    }
+  }
+
+  const handleQuickAssignDriver = async (vehicleId: string, newDriverId: string) => {
+    setIsAssigningDriver(true)
+    try {
+      const res = await fetch(`/api/vehicles/${vehicleId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          driverId: newDriverId === 'unassigned' ? '' : newDriverId
+        })
+      })
+
+      if (res.ok) {
+        const updatedVehicle = await res.json()
+        setVehicles(prev => prev.map(v => v._id === vehicleId ? { ...v, driverId: updatedVehicle.driverId, driver: updatedVehicle.driver } : v))
+        const newActiveDriver = drivers.find(d => d._id?.toString() === updatedVehicle.driverId?.toString()) || updatedVehicle.driver
+        if (viewingVehicle && viewingVehicle._id === vehicleId) {
+          setViewingVehicle(prev => prev ? { ...prev, driverId: updatedVehicle.driverId, driver: updatedVehicle.driver } : null)
+          setVehicleStats((prev: any) => prev ? { ...prev, activeDriver: newActiveDriver } : null)
+        }
+        setAssignMessage(newDriverId === 'unassigned' ? 'वाहन ड्राइवर से हटा दिया गया है (Unassigned)' : 'ड्राइवर सफलतापूर्वक असाइन किया गया!')
+        setTimeout(() => setAssignMessage(''), 4000)
+        fetchVehicles()
+        fetchDrivers()
+      }
+    } catch (err) {
+      console.error('Failed to assign driver:', err)
+    } finally {
+      setIsAssigningDriver(false)
     }
   }
 
@@ -373,6 +406,441 @@ function VehiclesContent() {
 
   return (
     <div className="space-y-6">
+      {/* FULL PAGE VEHICLE DETAIL VIEW */}
+      {viewingVehicle && showProfileSheet && vehicleStats ? (
+        <div className="space-y-6 animate-in fade-in duration-300 pb-12 max-w-7xl mx-auto">
+          {/* Top Bar Navigation */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-outline/10 bg-surface/50 backdrop-blur-sm sticky top-0 z-30 pt-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setViewingVehicle(null)
+                  setShowProfileSheet(false)
+                }}
+                className="h-9 px-3 rounded-xl border-outline/20 font-bold text-xs gap-1.5 hover:bg-surface-container-high transition-all shadow-xs cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>वापस फ्लीट सूची (Back)</span>
+              </Button>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono font-black text-sm tracking-wider shadow-xs border border-slate-700">
+                  {viewingVehicle.registrationNumber}
+                </span>
+                <span className="font-black text-base sm:text-lg text-on-surface">
+                  {viewingVehicle.make} {viewingVehicle.model}
+                </span>
+                <Badge className={cn(
+                  "border-0 font-bold text-xs px-2.5 py-0.5",
+                  viewingVehicle.status === 'active' ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600"
+                )}>
+                  {viewingVehicle.status === 'active' ? 'Active Fleet' : viewingVehicle.status || 'Active'}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button asChild size="sm" className="h-9 px-3 rounded-xl bg-primary text-white font-bold text-xs shadow-xs">
+                <Link href="/dashboard/daily-logs">
+                  शिफ्ट रन
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline" className="h-9 px-3 rounded-xl font-bold text-xs border-outline/20 shadow-xs">
+                <Link href="/dashboard/challans">
+                  चालान
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleEditVehicle(viewingVehicle)}
+                className="h-9 px-3 rounded-xl font-bold text-xs border-outline/20 hover:text-primary shadow-xs cursor-pointer"
+              >
+                <Edit className="h-3.5 w-3.5 mr-1.5" />
+                एडिट
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDeletingId(viewingVehicle._id)
+                  setShowDeleteConfirm(true)
+                }}
+                className="h-9 px-2.5 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-50 font-bold text-xs cursor-pointer"
+                title="Decommission Vehicle"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Real-time sync feedback banner */}
+          {assignMessage && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center gap-2.5 animate-in fade-in slide-in-from-top-1 shadow-xs">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{assignMessage}</span>
+            </div>
+          )}
+
+          {/* 4 Metric Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-xs">
+              <p className="text-[10px] font-black uppercase text-on-surface-variant/60 tracking-wider mb-1 flex items-center gap-1.5">
+                <Ruler className="h-3.5 w-3.5 text-primary" /> कुल रनिंग (Total Running)
+              </p>
+              <p className="text-xl sm:text-2xl font-black font-mono text-primary">
+                {vehicleStats.totalRunning.toLocaleString()} <span className="text-xs text-on-surface-variant/50">KM</span>
+              </p>
+              <p className="text-[11px] text-on-surface-variant/60 font-medium mt-1">
+                बेस रीडिंग: {viewingVehicle.baseReading ? Number(viewingVehicle.baseReading).toLocaleString() : 0} KM
+              </p>
+            </div>
+
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-xs">
+              <p className="text-[10px] font-black uppercase text-on-surface-variant/60 tracking-wider mb-1 flex items-center gap-1.5">
+                <Gauge className="h-3.5 w-3.5 text-emerald-600" /> वर्तमान ओडोमीटर (Current)
+              </p>
+              <p className="text-xl sm:text-2xl font-black font-mono text-on-surface">
+                {vehicleStats.currentOdometer.toLocaleString()} <span className="text-xs text-on-surface-variant/50">KM</span>
+              </p>
+              <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> लाइव मीटर ऑडिटेड
+              </p>
+            </div>
+
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-xs">
+              <p className="text-[10px] font-black uppercase text-on-surface-variant/60 tracking-wider mb-1 flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-indigo-600" /> सक्रिय चालक (Active Driver)
+              </p>
+              <p className="text-base sm:text-lg font-black text-on-surface truncate mt-0.5">
+                {vehicleStats.activeDriver?.profile?.name || (viewingVehicle.driver as any)?.profile?.name || 'Unassigned'}
+              </p>
+              <p className="text-[11px] text-on-surface-variant/60 font-medium mt-1 font-mono truncate">
+                {vehicleStats.activeDriver?.profile?.phone || (viewingVehicle.driver as any)?.profile?.phone || 'ड्राइवर असाइन नहीं'}
+              </p>
+            </div>
+
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-xs">
+              <p className="text-[10px] font-black uppercase text-on-surface-variant/60 tracking-wider mb-1 flex items-center gap-1.5">
+                <Wallet className="h-3.5 w-3.5 text-amber-600" /> दैनिक किराया (Daily Rent)
+              </p>
+              <p className="text-xl sm:text-2xl font-black font-mono text-emerald-600">
+                {formatCurrency(viewingVehicle.dailyRent || 700)} <span className="text-xs text-on-surface-variant/50">/दिन</span>
+              </p>
+              <p className="text-[11px] text-amber-600 font-semibold mt-1">
+                दैनिक ग्रॉस लक्ष्य: ₹2,500/दिन
+              </p>
+            </div>
+          </div>
+
+          {/* Main 2-Column Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Left Column: Driver Assignment & Specs */}
+            <div className="space-y-6">
+              {/* Card 1: Live Driver Assignment Card */}
+              <div className="bg-surface rounded-2xl p-5 border border-outline/10 shadow-xs space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-outline/10">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                      <Users className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-on-surface">चालक असाइनमेंट व लाइव सिंक</h3>
+                      <p className="text-[11px] text-on-surface-variant/70 font-medium">ड्राइवर असाइन करें, बदलें या हटाएं</p>
+                    </div>
+                  </div>
+                  {vehicleStats.activeDriver ? (
+                    <Badge className="bg-emerald-500/15 text-emerald-600 border-0 font-bold text-xs">
+                      असाइंड (Live)
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-amber-500/15 text-amber-600 border-0 font-bold text-xs">
+                      अनअसाइंड (खाली)
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Current Driver Info Box */}
+                <div className="p-4 rounded-xl bg-surface-container-low border border-outline/10 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-primary text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
+                      {vehicleStats.activeDriver?.profile?.name ? vehicleStats.activeDriver.profile.name.substring(0, 2).toUpperCase() : 'NA'}
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-on-surface">
+                        {vehicleStats.activeDriver?.profile?.name || (viewingVehicle.driver as any)?.profile?.name || 'कोई ड्राइवर असाइन नहीं है'}
+                      </h4>
+                      <div className="flex items-center gap-2 text-xs text-on-surface-variant/70 font-medium mt-0.5 flex-wrap">
+                        <span>यूजर: <strong className="text-on-surface font-mono">{vehicleStats.activeDriver?.username || (viewingVehicle.driver as any)?.username || 'N/A'}</strong></span>
+                        {(vehicleStats.activeDriver?.profile?.phone || (viewingVehicle.driver as any)?.profile?.phone) && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center gap-1 font-mono font-semibold text-on-surface">
+                              <Phone className="h-3 w-3 text-on-surface-variant/50" />
+                              {vehicleStats.activeDriver?.profile?.phone || (viewingVehicle.driver as any)?.profile?.phone}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Assignment Controls */}
+                <div className="space-y-2 pt-1">
+                  <Label className="text-xs font-bold text-on-surface uppercase tracking-wider">
+                    ड्राइवर चुनें या बदलें (Live Assignment)
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={viewingVehicle.driverId ? viewingVehicle.driverId.toString() : 'unassigned'}
+                      onValueChange={(val) => handleQuickAssignDriver(viewingVehicle._id, val)}
+                      disabled={isAssigningDriver}
+                    >
+                      <SelectTrigger className="h-11 rounded-xl bg-surface border-outline/20 font-semibold text-xs text-on-surface">
+                        <SelectValue placeholder="ड्राइवर चुनें..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="unassigned" className="text-rose-600 font-bold">
+                          -- वाहन खाली रखें (Remove / Unassign) --
+                        </SelectItem>
+                        {drivers.map((d: any) => (
+                          <SelectItem key={d._id} value={d._id?.toString() || d.id?.toString()}>
+                            {d.profile?.name || d.username} ({d.username}) {d.profile?.phone ? `· ${d.profile.phone}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {viewingVehicle.driverId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isAssigningDriver}
+                        onClick={() => handleQuickAssignDriver(viewingVehicle._id, 'unassigned')}
+                        className="h-11 px-3 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer"
+                        title="वाहन से ड्राइवर हटाएं"
+                      >
+                        हटाएं
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-on-surface-variant/60 font-medium">
+                    ⚡ यहाँ से बदला गया ड्राइवर तुरंत ड्राइवर पोर्टल व सिस्टम के सभी पेजों पर लाइव सिंक होगा।
+                  </p>
+                </div>
+              </div>
+
+              {/* Card 2: Technical Specifications */}
+              <div className="bg-surface rounded-2xl p-5 border border-outline/10 shadow-xs space-y-4">
+                <div className="flex items-center gap-2.5 pb-3 border-b border-outline/10">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                    <FileSearch className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-on-surface">तकनीकी विवरण (Technical Specifications)</h3>
+                    <p className="text-[11px] text-on-surface-variant/70 font-medium">गाड़ी का रजिस्ट्रेशन व मॉडल विनिर्देश</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { label: 'निर्माता (Manufacturer)', value: viewingVehicle.manufacturer || viewingVehicle.make },
+                    { label: 'मेक (Make)', value: viewingVehicle.make },
+                    { label: 'मॉडल (Model)', value: viewingVehicle.model },
+                    { label: 'गाड़ी नंबर (Number)', value: viewingVehicle.registrationNumber },
+                    { label: 'श्रेणी (Type)', value: viewingVehicle.type === 'cab' ? 'Commercial Cab (CNG)' : 'Electric Bike' },
+                    { label: 'किराया मॉडल (Model)', value: viewingVehicle.earningModel || 'Rental (किराया)' },
+                    { label: 'दैनिक किराया (Rent)', value: formatCurrency(viewingVehicle.dailyRent || 700) },
+                    { label: 'बेस रीडिंग (Base Odo)', value: `${viewingVehicle.baseReading ? Number(viewingVehicle.baseReading).toLocaleString() : 0} KM` },
+                  ].map((item, i) => (
+                    <div key={i} className="p-3.5 rounded-xl bg-surface-container-low border border-outline/5">
+                      <p className="text-[9px] font-black uppercase text-on-surface-variant/60 tracking-wider mb-0.5">{item.label}</p>
+                      <p className="text-xs sm:text-sm font-bold text-on-surface font-mono">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Card 3: Asset Inventory */}
+              <div className="bg-surface rounded-2xl p-5 border border-outline/10 shadow-xs space-y-4">
+                <div className="flex items-center gap-2.5 pb-3 border-b border-outline/10">
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                    <PlusCircle className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-on-surface">एसेट इन्वेंटरी (Vehicle Assets)</h3>
+                    <p className="text-[11px] text-on-surface-variant/70 font-medium">गाड़ी में उपलब्ध ऑनबोर्ड सामग्री व उपकरण</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {viewingVehicle.assets && viewingVehicle.assets.length > 0 ? viewingVehicle.assets.map((asset, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-surface-container-low border border-outline/5 flex items-center gap-3">
+                      <div className="h-8 w-8 rounded-lg bg-surface border border-outline/10 flex items-center justify-center text-primary shadow-xs shrink-0">
+                        <CheckCircle className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-on-surface">{asset.name}</h4>
+                        <p className="text-[10px] text-on-surface-variant/60">{asset.description || 'Verified on-board asset.'}</p>
+                      </div>
+                    </div>
+                  )) : (
+                    <div className="p-4 text-center bg-surface-container-low rounded-xl border border-dashed border-outline/20 text-xs text-on-surface-variant/60 font-medium">
+                      मूल उपकरण (स्टेपनी, टूलकिट व जैक) ऑन-बोर्ड सत्यापित हैं।
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Compliance Vault & Quick Links */}
+            <div className="space-y-6">
+              {/* Card 4: Compliance & Documents Vault */}
+              <div className="bg-surface rounded-2xl p-5 border border-outline/10 shadow-xs space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-outline/10">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-on-surface">फ्लीट दस्तावेज वॉल्ट (Compliance Vault)</h3>
+                      <p className="text-[11px] text-on-surface-variant/70 font-medium">आरसी, बीमा, परमिट व फिटनेस पेपर्स</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="border-outline/20 text-[10px] font-bold">
+                    {vehicleStats.docCount || 0}/6 उपलब्ध
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {[
+                    { id: 'rcDocFront', label: 'RC Registration (Front)', icon: FileCheck },
+                    { id: 'rcDocBack', label: 'RC (Back)', icon: FileCheck },
+                    { id: 'insuranceDoc', label: 'Insurance Policy', icon: ShieldCheck },
+                    { id: 'permitDoc', label: 'State Commercial Permit', icon: FileSearch },
+                    { id: 'fitnessDoc', label: 'Fitness Certificate', icon: Ruler },
+                    { id: 'pucDoc', label: 'PUC Certificate', icon: ShieldCheck },
+                    { id: 'taxDoc', label: 'Road Tax Receipt', icon: Wallet },
+                  ].map((doc) => {
+                    const url = (viewingVehicle as any)[doc.id]
+                    const isHidden = viewingVehicle.hiddenDocs?.includes(doc.id)
+
+                    return (
+                      <div key={doc.id} className="p-3.5 rounded-xl border border-outline/10 bg-surface-container-low flex flex-col justify-between gap-3 group hover:border-primary/30 transition-all shadow-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className={cn(
+                              "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
+                              url ? "bg-emerald-500/15 text-emerald-600" : "bg-surface-container-high text-on-surface-variant/40"
+                            )}>
+                              <doc.icon className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-on-surface leading-tight block">{doc.label}</span>
+                              <span className={cn(
+                                "text-[10px] font-semibold block mt-0.5",
+                                url ? "text-emerald-600" : "text-on-surface-variant/50"
+                              )}>
+                                {url ? "सत्यापित / मौजूद ✓" : "अपलोड बाकी"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {url && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className={cn("h-7 w-7 rounded-lg", isHidden ? "text-amber-500 bg-amber-50" : "text-on-surface-variant/40 hover:text-on-surface")}
+                                onClick={async () => {
+                                  const newHiddenDocs = isHidden
+                                    ? (viewingVehicle.hiddenDocs || []).filter(id => id !== doc.id)
+                                    : [...(viewingVehicle.hiddenDocs || []), doc.id]
+
+                                  const updated = { ...viewingVehicle, hiddenDocs: newHiddenDocs }
+                                  const res = await fetch(`/api/vehicles/${viewingVehicle._id}`, {
+                                    method: 'PUT',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(updated)
+                                  })
+                                  if (res.ok) {
+                                    setViewingVehicle(updated)
+                                    setVehicles(prev => prev.map(v => v._id === updated._id ? updated : v))
+                                  }
+                                }}
+                                title={isHidden ? "Show to Driver" : "Hide from Driver"}
+                              >
+                                {isHidden ? <X className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50"
+                                onClick={async () => {
+                                  const updated = { ...viewingVehicle, [doc.id]: '' }
+                                  const res = await fetch(`/api/vehicles/${viewingVehicle._id}`, {
+                                    method: 'PUT',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(updated)
+                                  })
+                                  if (res.ok) {
+                                    setViewingVehicle(updated)
+                                    setVehicles(prev => prev.map(v => v._id === updated._id ? updated : v))
+                                  }
+                                }}
+                                title="दस्तावेज़ हटाएं"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+
+                        {url ? (
+                          <Button size="sm" variant="secondary" className="h-8 w-full rounded-lg font-bold bg-surface border border-outline/10 text-on-surface hover:text-primary text-[11px] gap-1.5" asChild>
+                            <a href={url} target="_blank" rel="noopener noreferrer">
+                              <Eye className="h-3 w-3" /> दस्तावेज़ देखें
+                            </a>
+                          </Button>
+                        ) : (
+                          <label className="cursor-pointer">
+                            <div className="h-8 w-full rounded-lg border-2 border-dashed border-outline/20 flex items-center justify-center gap-1.5 hover:bg-primary/5 hover:border-primary/40 transition-all text-[11px] font-bold text-on-surface-variant/60 hover:text-primary">
+                              <Upload className="h-3 w-3" />
+                              <span>अपलोड करें</span>
+                            </div>
+                            <input type="file" className="hidden" onChange={(e) => handleFileUpload(e, doc.id, true)} />
+                          </label>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Card 5: Quick Operations Links */}
+              <div className="bg-surface rounded-2xl p-5 border border-outline/10 shadow-xs space-y-3.5">
+                <h3 className="font-bold text-sm text-on-surface">फ्लीट ऑपरेशन्स लिंक्स (Direct Portal Access)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Button asChild className="h-12 rounded-xl bg-primary text-white font-bold text-xs shadow-xs justify-start px-4">
+                    <Link href="/dashboard/daily-logs" className="flex items-center gap-2">
+                      <Gauge className="h-4 w-4" />
+                      <span>शिफ्ट रन व दैनिक कमाई</span>
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="h-12 rounded-xl border-outline/20 font-bold text-xs justify-start px-4">
+                    <Link href="/dashboard/challans" className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-rose-500" />
+                      <span>ट्रैफिक चालान रिकॉर्ड्स</span>
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-outline/10">
         <div>
@@ -1008,9 +1476,15 @@ function VehiclesContent() {
                       MP09DS6685
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 font-medium mt-0.5">
-                    ड्राइवर: <strong className="text-on-surface font-semibold">विनय डोबरे</strong> · किराया: <strong className="text-emerald-600 font-mono">₹700/दिन</strong>
-                  </p>
+                  {(() => {
+                    const dzireVehicle = vehicles.find(v => v.registrationNumber?.includes('6685'));
+                    const dzireDriver = (dzireVehicle?.driver as any)?.profile?.name || drivers.find(d => d._id?.toString() === dzireVehicle?.driverId?.toString())?.profile?.name || 'विनय डोबरे';
+                    return (
+                      <p className="text-xs text-slate-400 font-medium mt-0.5">
+                        ड्राइवर: <strong className="text-on-surface font-semibold">{dzireDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{dzireVehicle?.dailyRent || 700}/दिन</strong>
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
               <Badge className="bg-emerald-500/15 text-emerald-600 border-0 font-bold text-[10px]">
@@ -1076,9 +1550,15 @@ function VehiclesContent() {
                       MP09BH7647
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 font-medium mt-0.5">
-                    ड्राइवर: <strong className="text-on-surface font-semibold">आर्यन वर्नेकर</strong> · किराया: <strong className="text-emerald-600 font-mono">₹700/दिन</strong>
-                  </p>
+                  {(() => {
+                    const auraVehicle = vehicles.find(v => v.registrationNumber?.includes('7647'));
+                    const auraDriver = (auraVehicle?.driver as any)?.profile?.name || drivers.find(d => d._id?.toString() === auraVehicle?.driverId?.toString())?.profile?.name || 'जितेंद्र गोस्वामी';
+                    return (
+                      <p className="text-xs text-slate-400 font-medium mt-0.5">
+                        ड्राइवर: <strong className="text-on-surface font-semibold">{auraDriver}</strong> · किराया: <strong className="text-emerald-600 font-mono">₹{auraVehicle?.dailyRent || 700}/दिन</strong>
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
               <Badge className="bg-emerald-500/15 text-emerald-600 border-0 font-bold text-[10px]">
@@ -1245,236 +1725,8 @@ function VehiclesContent() {
           )}
         </div>
       </div>
-      <Sheet open={showProfileSheet} onOpenChange={setShowProfileSheet}>
-        <SheetContent side="right" className="sm:max-w-3xl border-l bg-surface p-0 overflow-hidden flex flex-col shadow-2xl">
-          <SheetHeader className="sr-only">
-            <SheetTitle>Master Vehicle Profile</SheetTitle>
-            <SheetDescription>Comprehensive technical and operational audit of fleet asset.</SheetDescription>
-          </SheetHeader>
-          
-          {viewingVehicle && vehicleStats && (
-            <>
-              {/* Header HUD */}
-              <div className="bg-slate-900 p-8 text-white relative overflow-hidden shrink-0">
-                {viewingVehicle.photoUrl ? (
-                  <div className="absolute inset-0 z-0">
-                    <img src={viewingVehicle.photoUrl} alt="Vehicle" className="h-full w-full object-cover opacity-40" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/80 to-slate-900/40" />
-                  </div>
-                ) : (
-                  <div className="absolute top-0 right-0 p-8 opacity-10">
-                     <Car className="h-32 w-32 rotate-12" />
-                  </div>
-                )}
-                <div className="relative z-10 space-y-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-5">
-                      <div className="h-20 w-20 rounded-3xl bg-primary flex items-center justify-center text-3xl font-black border border-white/10 shadow-2xl shadow-primary/40">
-                        {viewingVehicle.type === 'cab' ? 'C' : 'B'}
-                      </div>
-                      <div>
-                        <h2 className="text-3xl font-black tracking-tight">{viewingVehicle.registrationNumber}</h2>
-                        <div className="flex items-center gap-3 mt-2">
-                           <Badge className="bg-white/10 text-white border-0 uppercase font-black text-[10px] tracking-widest px-3 py-1">
-                             {viewingVehicle.make} {viewingVehicle.model}
-                           </Badge>
-                           <span className="text-white/40 font-mono text-xs uppercase">{viewingVehicle.type} Registry</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-
-                  <div className="grid grid-cols-3 gap-4 pt-4">
-                    <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
-                      <p className="text-[9px] font-black uppercase text-white/40 tracking-widest mb-1.5 flex items-center gap-1.5">
-                        <Ruler className="h-3 w-3" /> Total Running
-                      </p>
-                      <p className="text-xl font-black font-mono text-primary">
-                        {vehicleStats.totalRunning.toLocaleString()} <span className="text-[10px] text-white/40">KM</span>
-                      </p>
-                    </div>
-                    <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
-                      <p className="text-[9px] font-black uppercase text-white/40 tracking-widest mb-1.5 flex items-center gap-1.5">
-                        <CheckCircle className="h-3 w-3" /> Current Odo
-                      </p>
-                      <p className="text-xl font-black font-mono text-white">
-                        {vehicleStats.currentOdometer.toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
-                      <p className="text-[9px] font-black uppercase text-white/40 tracking-widest mb-1.5 flex items-center gap-1.5">
-                        <Users className="h-3 w-3" /> Active Driver
-                      </p>
-                      <p className="text-sm font-black text-white truncate">
-                        {vehicleStats.activeDriver?.profile?.name || 'Unassigned'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
-
-              {/* Content Tabs */}
-              <div className="flex-1 overflow-y-auto p-8 space-y-10 bg-surface">
-                {/* Technical Specs */}
-                <section className="space-y-4">
-                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 flex items-center gap-2">
-                    <FileSearch className="h-3 w-3" /> Technical Specifications
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    {[
-                      { label: 'Manufacturer', value: viewingVehicle.manufacturer || viewingVehicle.make },
-                      { label: 'Make', value: viewingVehicle.make },
-                      { label: 'Model', value: viewingVehicle.model },
-                      { label: 'Number', value: viewingVehicle.registrationNumber },
-                      { label: 'Earning Model', value: viewingVehicle.earningModel },
-                      { label: 'Daily Rent', value: formatCurrency(viewingVehicle.dailyRent || 0) },
-                    ].map((item, i) => (
-                      <div key={i} className="p-4 rounded-2xl bg-surface-container-low border border-outline/5">
-                        <p className="text-[9px] font-black uppercase text-on-surface-variant/30 tracking-widest mb-1">{item.label}</p>
-                        <p className="text-sm font-black text-on-surface">{item.value}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Compliance Vault */}
-                <section className="space-y-4">
-                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 flex items-center gap-2">
-                    <ShieldCheck className="h-3 w-3" /> Compliance Vault
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    {[
-                      { id: 'rcDocFront', label: 'RC Registration', icon: FileCheck },
-                      { id: 'rcDocBack', label: 'RC (Back)', icon: FileCheck },
-                      { id: 'insuranceDoc', label: 'Insurance Policy', icon: ShieldCheck },
-                      { id: 'permitDoc', label: 'State Permit', icon: FileSearch },
-                      { id: 'fitnessDoc', label: 'Fitness Certificate', icon: Ruler },
-                      { id: 'pucDoc', label: 'PUC Certificate', icon: ShieldCheck },
-                      { id: 'taxDoc', label: 'Road Tax Receipt', icon: Wallet },
-                    ].map((doc) => {
-                      const url = (viewingVehicle as any)[doc.id]
-                      const isHidden = viewingVehicle.hiddenDocs?.includes(doc.id)
-                      
-                      return (
-                        <div key={doc.id} className="p-4 rounded-2xl border border-outline/10 bg-surface flex flex-col gap-4 group hover:border-primary/30 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center", url ? "bg-emerald-50 text-emerald-500" : "bg-surface-container-high text-on-surface-variant/20")}>
-                                <doc.icon className="h-4 w-4" />
-                              </div>
-                              <span className="text-xs font-bold text-on-surface">{doc.label}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                               {url && (
-                                 <>
-                                   <Button 
-                                     size="icon" 
-                                     variant="ghost" 
-                                     className={cn("h-8 w-8 rounded-lg", isHidden ? "text-amber-500 bg-amber-50" : "text-on-surface-variant/40")}
-                                     onClick={async () => {
-                                       const newHiddenDocs = isHidden 
-                                         ? (viewingVehicle.hiddenDocs || []).filter(id => id !== doc.id)
-                                         : [...(viewingVehicle.hiddenDocs || []), doc.id]
-                                       
-                                       const updated = { ...viewingVehicle, hiddenDocs: newHiddenDocs }
-                                       const res = await fetch(`/api/vehicles/${viewingVehicle._id}`, {
-                                         method: 'PUT',
-                                         headers: { 'Content-Type': 'application/json' },
-                                         body: JSON.stringify(updated)
-                                       })
-                                       if (res.ok) {
-                                         setViewingVehicle(updated)
-                                         setVehicles(prev => prev.map(v => v._id === updated._id ? updated : v))
-                                       }
-                                     }}
-                                     title={isHidden ? "Show to Rider" : "Hide from Rider"}
-                                   >
-                                     {isHidden ? <X className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                   </Button>
-                                   <Button 
-                                     size="icon" 
-                                     variant="ghost" 
-                                     className="h-8 w-8 rounded-lg text-error/40 hover:text-error hover:bg-error/5"
-                                     onClick={async () => {
-                                       const updated = { ...viewingVehicle, [doc.id]: '' }
-                                       const res = await fetch(`/api/vehicles/${viewingVehicle._id}`, {
-                                         method: 'PUT',
-                                         headers: { 'Content-Type': 'application/json' },
-                                         body: JSON.stringify(updated)
-                                       })
-                                       if (res.ok) {
-                                         setViewingVehicle(updated)
-                                         setVehicles(prev => prev.map(v => v._id === updated._id ? updated : v))
-                                       }
-                                     }}
-                                   >
-                                     <Trash2 className="h-4 w-4" />
-                                   </Button>
-                                 </>
-                               )}
-                            </div>
-                          </div>
-                          
-                          {url ? (
-                             <Button size="sm" variant="secondary" className="h-9 w-full rounded-xl font-bold bg-surface-container-high text-on-surface" asChild>
-                               <a href={url} target="_blank" rel="noopener noreferrer">Download / View</a>
-                             </Button>
-                          ) : (
-                             <label className="cursor-pointer">
-                                <div className="h-9 w-full rounded-xl border-2 border-dashed border-outline/10 flex items-center justify-center gap-2 hover:bg-primary/5 hover:border-primary/30 transition-all">
-                                   <Upload className="h-3 w-3 text-on-surface-variant/40" />
-                                   <span className="text-[10px] font-black uppercase text-on-surface-variant/40 tracking-widest">Upload Document</span>
-                                </div>
-                                <input type="file" className="hidden" onChange={(e) => handleFileUpload(e, doc.id, true)} />
-                             </label>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </section>
-
-                {/* Asset Inventory */}
-                <section className="space-y-4">
-                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant/40 flex items-center gap-2">
-                    <PlusCircle className="h-3 w-3" /> Asset Inventory (Roadmap)
-                  </h3>
-                  <div className="space-y-3">
-                    {viewingVehicle.assets && viewingVehicle.assets.length > 0 ? viewingVehicle.assets.map((asset, idx) => (
-                      <div key={idx} className="p-4 rounded-2xl bg-surface-container-low border border-outline/5 flex items-center gap-4">
-                         <div className="h-10 w-10 rounded-xl bg-white border border-outline/10 flex items-center justify-center text-primary shadow-sm">
-                            <CheckCircle className="h-5 w-5" />
-                         </div>
-                         <div>
-                            <h4 className="text-sm font-black text-on-surface">{asset.name}</h4>
-                            <p className="text-[10px] font-medium text-on-surface-variant/60">{asset.description || 'Verified on-board asset.'}</p>
-                         </div>
-                      </div>
-                    )) : (
-                      <div className="p-8 text-center bg-surface-container-low rounded-3xl border-2 border-dashed border-outline/10">
-                        <p className="text-xs font-black text-on-surface-variant/40 uppercase tracking-widest">No assets registered</p>
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                <div className="pt-6">
-                   <Button 
-                    className="w-full h-14 rounded-2xl bg-surface-container-high text-on-surface font-black uppercase tracking-widest text-[10px] border border-outline/10 hover:bg-surface-container-highest"
-                    onClick={() => {
-                      setShowProfileSheet(false)
-                      handleEditVehicle(viewingVehicle)
-                    }}
-                   >
-                     <Edit className="mr-2 h-4 w-4" /> Edit Master Registry
-                   </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      )}
 
       {/* Delete Confirmation Sheet */}
       <Sheet open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>

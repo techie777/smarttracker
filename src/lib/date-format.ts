@@ -1,0 +1,47 @@
+import { format, parseISO } from 'date-fns'
+
+/**
+ * Universal Date Formatter for SmartTracker
+ * Always formats dates in DD/MM/YYYY as strictly requested by the user.
+ * e.g. '2026-11-30' -> '30/11/2026'
+ */
+export function formatDateDDMMYYYY(dateInput: string | Date | number | null | undefined): string {
+  if (!dateInput) return ''
+  try {
+    if (typeof dateInput === 'string') {
+      // If already DD/MM/YYYY
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateInput)) {
+        return dateInput
+      }
+      // Quick parse for YYYY-MM-DD
+      const parts = dateInput.split('T')[0].split('-')
+      if (parts.length === 3 && parts[0].length === 4) {
+        return `${parts[2]}/${parts[1]}/${parts[0]}`
+      }
+      const parsed = parseISO(dateInput)
+      if (!isNaN(parsed.getTime())) {
+        return format(parsed, 'dd/MM/yyyy')
+      }
+    }
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput)
+    if (!isNaN(d.getTime())) {
+      return format(d, 'dd/MM/yyyy')
+    }
+    return String(dateInput)
+  } catch {
+    return String(dateInput)
+  }
+}
+
+export function formatDateTimeDDMMYYYY(dateInput: string | Date | number | null | undefined): string {
+  if (!dateInput) return ''
+  try {
+    const d = dateInput instanceof Date ? dateInput : (typeof dateInput === 'string' ? parseISO(dateInput) : new Date(dateInput))
+    if (!isNaN(d.getTime())) {
+      return format(d, 'dd/MM/yyyy hh:mm a')
+    }
+    return formatDateDDMMYYYY(dateInput)
+  } catch {
+    return formatDateDDMMYYYY(dateInput)
+  }
+}

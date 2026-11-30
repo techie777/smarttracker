@@ -14,11 +14,14 @@ import {
   Camera, Landmark, Info, FileSearch, Ruler, RefreshCw, PlusCircle, 
   CreditCard, Upload, Download, Eye, X, FileMinus, Fingerprint, LucideIcon, Phone, Mail,
   Gauge, ShieldAlert, AlertTriangle, ExternalLink, Fuel, Wrench, Image as ImageIcon,
-    Menu, Award, Sparkles, ArrowLeft, Trash2, Plus, Clock, Minus, Type, Pencil, RotateCcw
+    Menu, Award, Sparkles, ArrowLeft, Trash2, Plus, Clock, Minus, Type, Pencil, RotateCcw,
+  CheckCircle2, Smartphone, Target
 } from 'lucide-react'
 import { EarningRepository, CollectionRepository, DailyLogRepository, ChallanRepository } from '@/lib/repository'
 import { getMockRecords, mergeWithMock, saveMockRecord, reconcileLoan, reconcileFleetFinances } from '@/lib/mock-cache'
 import { useSyncRegistry } from '@/hooks/use-sync'
+import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isFuture, isSameDay, subDays, parseISO } from 'date-fns'
 import {
@@ -45,52 +48,98 @@ import {
 } from "@/components/ui/sheet"
 
 const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
-    const [amount, setAmount] = useState(day.paid > 0 ? day.paid.toString() : dailyRent.toString());
+    const initialAmount = day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : '');
+    const [amount, setAmount] = useState(initialAmount);
     const [file, setFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
 
    useEffect(() => {
-      setAmount(day.paid > 0 ? day.paid.toString() : dailyRent.toString());
-   }, [day.paid, dailyRent]);
+      setAmount(day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : ''));
+   }, [day.dayEarned, day.paid]);
+
+   const renderTargetBadge = () => {
+      if (day.isFuture) {
+         return <span className="text-[11px] font-medium text-slate-400 italic">आगामी (Pending)</span>
+      }
+      if (day.isOffDuty) {
+         return (
+            <Badge className="bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5">
+               🏖️ वर्क ऑफ (Off Duty)
+            </Badge>
+         )
+      }
+      if (day.isTargetMet) {
+         return (
+            <div className="flex flex-col items-start gap-0.5">
+               <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black px-2 py-0.5 flex items-center gap-1 shadow-2xs">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>✓ OK {day.targetDifference > 0 ? `(+₹${day.targetDifference.toLocaleString('en-IN')})` : ''}</span>
+               </Badge>
+               <span className="text-[10px] font-semibold text-slate-500 pl-0.5">
+                  कमाई: ₹{day.dayEarned.toLocaleString('en-IN')} / ₹2,000
+               </span>
+            </div>
+         )
+      }
+      return (
+         <div className="flex flex-col items-start gap-0.5">
+            <Badge className="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-black px-2 py-0.5 shadow-2xs">
+               -₹{Math.abs(day.targetDifference).toLocaleString('en-IN')}
+            </Badge>
+            <span className="text-[10px] font-semibold text-slate-500 pl-0.5">
+               {day.dayEarned > 0 ? `कमाई: ₹${day.dayEarned.toLocaleString('en-IN')} / ₹2,000` : `काम दर्ज नहीं (0/₹2,000)`}
+            </span>
+         </div>
+      )
+   }
 
    if (day.isFuture) {
       return (
          <tr className="opacity-50">
-           <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-400 text-xs sm:text-sm">{format(day.date, 'dd MMM yyyy')}</td>
-           <td className="px-3 sm:px-6 py-3.5 text-center"></td>
+           <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-400 text-xs sm:text-sm">{formatDateDDMMYYYY(day.date)}</td>
+           <td className="px-3 sm:px-6 py-3.5 text-xs text-slate-400 italic">आगामी (Pending)</td>
+           <td className="px-3 sm:px-6 py-3.5 text-center text-slate-400 text-xs">-</td>
            <td className="px-3 sm:px-6 py-3.5 text-right"><span className="text-[10px] font-extrabold text-slate-400 uppercase">Upcoming</span></td>
          </tr>
       )
    }
 
-   if (day.paid >= dailyRent && !isEditing) {
+   if ((day.dayEarned > 0 || day.paid > 0) && !isEditing) {
+      const displayAmount = day.dayEarned > 0 ? day.dayEarned : day.paid;
       return (
          <tr className="hover:bg-slate-50/80 transition-colors group">
             <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
-                {format(day.date, 'dd MMM yyyy')}
+                {formatDateDDMMYYYY(day.date)}
                 {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
             </td>
-            <td className="px-3 sm:px-6 py-3.5 text-center">
-                <Badge className="border border-emerald-200 font-extrabold bg-emerald-50 text-emerald-700 text-xs sm:text-sm px-3 py-1">
-                    {formatCurrency(day.paid)}
-                </Badge>
+            <td className="px-3 sm:px-6 py-3.5 whitespace-nowrap">
+                {renderTargetBadge()}
             </td>
-            <td className="px-3 sm:px-6 py-3.5 text-right">
-                <div className="flex items-center justify-end gap-2">
-                    <div className="flex items-center gap-1.5 text-emerald-600 mr-1">
-                        <CheckCircle className="h-4 w-4" />
-                        <span className="text-xs font-extrabold uppercase">Paid</span>
-                    </div>
+            <td className="px-3 sm:px-6 py-3.5 text-center">
+                <div className="flex items-center justify-center gap-2">
+                    <Badge className="border border-emerald-200 font-extrabold bg-emerald-50 text-emerald-800 text-xs sm:text-sm px-3 py-1 shadow-2xs">
+                        ₹{Number(displayAmount).toLocaleString('en-IN')}
+                    </Badge>
                     <Button 
                         size="sm" 
-                        variant="ghost" 
-                        onClick={() => setIsEditing(true)}
-                        className="h-8 w-8 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/5 transition-all opacity-0 group-hover:opacity-100"
-                        title="Edit entry"
+                        variant="outline" 
+                        onClick={() => {
+                            setAmount(displayAmount.toString());
+                            setIsEditing(true);
+                        }}
+                        className="h-8 px-2.5 rounded-lg border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold transition-all shadow-2xs gap-1 cursor-pointer shrink-0"
+                        title="कैब वेंडर कभी भी कमाई बदल सकते हैं (Edit anytime)"
                     >
-                        <Settings className="h-4 w-4" />
+                        <Pencil className="h-3.5 w-3.5 text-indigo-600" />
+                        <span>बदलें (Edit)</span>
                     </Button>
+                </div>
+            </td>
+            <td className="px-3 sm:px-6 py-3.5 text-right">
+                <div className="flex items-center justify-end gap-1.5 text-emerald-600">
+                    <CheckCircle className="h-4 w-4 shrink-0" />
+                    <span className="text-xs font-extrabold uppercase">दर्ज (Saved)</span>
                 </div>
             </td>
          </tr>
@@ -100,18 +149,21 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
    return (
       <tr className="hover:bg-slate-50/80 transition-colors group">
          <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
-             {format(day.date, 'dd MMM yyyy')}
+             {formatDateDDMMYYYY(day.date)}
              {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
-             {!day.isToday && day.paid < dailyRent && <Badge className="ml-1.5 bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+             {!day.isToday && day.dayEarned === 0 && <Badge className="ml-1.5 bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+         </td>
+         <td className="px-3 sm:px-6 py-3.5 whitespace-nowrap">
+             {renderTargetBadge()}
          </td>
          <td className="px-3 sm:px-6 py-3.5">
-             <div className="flex items-center justify-center gap-2">
+             <div className="flex items-center justify-center gap-1.5">
                  <div className="relative">
                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">₹</span>
                      <Input 
                          type="number" 
                          value={amount} 
-                         placeholder={dailyRent.toString()}
+                         placeholder="2000"
                          onChange={(e) => setAmount(e.target.value)} 
                          className="w-24 sm:w-28 h-9 pl-6 pr-2 text-center font-extrabold text-slate-900 placeholder:text-slate-400 bg-white rounded-xl shadow-xs border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-sm" 
                      />
@@ -126,11 +178,11 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
          <td className="px-3 sm:px-6 py-3.5 text-right">
              <div className="flex justify-end gap-1.5">
                  <Button 
-                    size="icon" 
-                    variant="ghost" 
+                    size="sm"
+                    variant="default"
                     onClick={async () => {
                         const numericAmount = Number(amount);
-                        if (isSubmitting || isNaN(numericAmount) || numericAmount <= 0) return;
+                        if (isSubmitting || isNaN(numericAmount) || numericAmount < 0) return;
                         setIsSubmitting(true);
                         try {
                            await onPay(day.date, amount, file);
@@ -139,20 +191,24 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
                            setIsSubmitting(false);
                         }
                     }} 
-                    disabled={isSubmitting || !amount || Number(amount) <= 0}
-                    className="h-9 w-9 rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-600 hover:text-white transition-all shadow-xs disabled:opacity-30"
-                    title="Mark as paid"
+                    disabled={isSubmitting || amount === '' || isNaN(Number(amount))}
+                    className="h-9 px-3 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-bold transition-all shadow-xs disabled:opacity-40 text-xs gap-1 cursor-pointer"
+                    title="दैनिक कमाई सेव करें"
                  >
-                    {isSubmitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-5 w-5" />}
+                    {isSubmitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+                    <span>Save</span>
                  </Button>
 
                  {isEditing && (
                     <Button 
                         size="icon" 
                         variant="ghost" 
-                        onClick={() => setIsEditing(false)}
-                        className="h-9 w-9 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition-all shadow-xs"
-                        title="Cancel"
+                        onClick={() => {
+                            setAmount(day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : ''));
+                            setIsEditing(false);
+                        }}
+                        className="h-9 w-9 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition-all shadow-xs cursor-pointer"
+                        title="रद्द करें (Cancel)"
                     >
                         <X className="h-4 w-4" />
                     </Button>
@@ -162,9 +218,9 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
                     <Button 
                         size="icon" 
                         variant="ghost" 
-                        onClick={() => { setAmount(dailyRent.toString()); setFile(null); }}
-                        className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-all shadow-xs"
-                        title="Reset"
+                        onClick={() => { setAmount(''); setFile(null); }}
+                        className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-all shadow-xs cursor-pointer"
+                        title="खाली करें (Clear)"
                     >
                         <X className="h-4 w-4" />
                     </Button>
@@ -177,6 +233,7 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
 
 export default function DriverPage() {
   const { data: session } = useSession()
+  const { isInstallable, isInstalled, isIOS, showGuideModal, setShowGuideModal, promptInstall } = usePwaInstall()
   const [activeTab, setActiveTab] = useState<'overview' | 'dailyRun' | 'challans' | 'ledger' | 'vehicle' | 'loan' | 'documents' | 'serviceBook' | 'creditCard'>('overview')
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [ledgerTab, setLedgerTab] = useState<'daily' | 'monthly'>('daily')
@@ -239,6 +296,44 @@ export default function DriverPage() {
       localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(cardSpends))
     }
   }, [cardSpends])
+
+  // Driver Profile Picture State & Upload
+  const [driverPhoto, setDriverPhoto] = useState<string | null>(null)
+  const [showProfilePhotoModal, setShowProfilePhotoModal] = useState(false)
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false)
+  const [photoUploadSuccess, setPhotoUploadSuccess] = useState('')
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const userKey = session?.user?.username || session?.user?.name || 'default_driver'
+      const savedPhoto = localStorage.getItem(`smarttracker_driver_photo_${userKey}`)
+      if (savedPhoto) {
+        if (savedPhoto.includes('unsplash') || savedPhoto.includes('photo-1626266061368')) {
+          localStorage.removeItem(`smarttracker_driver_photo_${userKey}`)
+          setDriverPhoto(null)
+        } else {
+          setDriverPhoto(savedPhoto)
+        }
+      } else if (driverData?.profile?.photoUrl) {
+        if (driverData.profile.photoUrl.includes('unsplash') || driverData.profile.photoUrl.includes('photo-1626266061368')) {
+          setDriverPhoto(null)
+        } else {
+          setDriverPhoto(driverData.profile.photoUrl)
+        }
+      } else if ((session?.user as any)?.image) {
+        setDriverPhoto((session?.user as any).image)
+      }
+    }
+  }, [session?.user, driverData])
+
+  const driverName = session?.user?.name || driverData?.profile?.name || driverData?.name || 'Vinay Dobre'
+  const driverInitials = driverName
+    .split(' ')
+    .filter(Boolean)
+    .map((part: string) => part[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase() || 'VD'
 
   // Vehicle Service Readings State (Current KM & Last Service KM - Editable)
   const [serviceStats, setServiceStats] = useState(() => {
@@ -337,7 +432,9 @@ export default function DriverPage() {
     screenshotRapido: '',
     screenshotOla: '',
     screenshotUber: '',
-    notes: ''
+    notes: '',
+    isOffDuty: false,
+    offDutyReason: 'निजी अवकाश (Personal Leave)'
   })
   const [uploadingScreen, setUploadingScreen] = useState<string | null>(null)
   const [showProofView, setShowProofView] = useState(false)
@@ -507,8 +604,41 @@ export default function DriverPage() {
     }
   }, [session?.user, fetchDriverData])
 
+  // Fetch Card Spends from MongoDB API
+  const fetchCardSpends = useCallback(async () => {
+    try {
+      const res = await fetch('/api/credit-cards/spends')
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data) && data.length > 0) {
+          const isJitendra = (session?.user as any)?.username === 'jitendra'
+          const myName = isJitendra ? 'Jitendra Goswami' : 'Vinay Dobre'
+          const mySpends = data.filter((s: any) => 
+            !s.driverName || s.driverName.toLowerCase().includes(myName.toLowerCase().split(' ')[0]) || s.driverId === session?.user?.id
+          )
+          const finalSpends = mySpends.length > 0 ? mySpends : data
+          setCardSpends(finalSpends)
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(finalSpends))
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Failed to fetch card spends:', e)
+    }
+  }, [session?.user?.id, (session?.user as any)?.username])
+
+  useEffect(() => {
+    fetchCardSpends()
+  }, [fetchCardSpends])
+
+  const handleLiveSync = useCallback(() => {
+    fetchDriverData()
+    fetchCardSpends()
+  }, [fetchDriverData, fetchCardSpends])
+
   // SENIOR FIX: Live-Sync Registration
-  useSyncRegistry(fetchDriverData, ['vehicles', 'loans', 'users', 'drivers', 'earnings', 'daily-logs', 'challans'])
+  useSyncRegistry(handleLiveSync, ['vehicles', 'loans', 'users', 'drivers', 'earnings', 'daily-logs', 'challans', 'credit-card-spends', 'credit-cards'])
   
   // SENIOR FIX: Phantom Backdrop Force-Reset
   useEffect(() => {
@@ -586,8 +716,19 @@ export default function DriverPage() {
   }
 
   const openDailyShiftModal = () => {
-    const latestLog = driverData?.dailyLogs?.[0]
-    const defaultStart = latestLog?.endKm ? String(latestLog.endKm) : (driverData?.vehicle?.baseReading ? String(driverData.vehicle.baseReading) : '')
+    // Robustly sort all logs to find the most recent shift with endKm
+    const allLogs = [...(driverData?.dailyLogs || [])].sort((a: any, b: any) => {
+      const timeB = new Date(b.date || b.createdAt || 0).getTime()
+      const timeA = new Date(a.date || a.createdAt || 0).getTime()
+      return timeB - timeA
+    })
+    const latestWithEnd = allLogs.find((l: any) => Number(l.endKm) > 0)
+    const defaultStart = latestWithEnd?.endKm 
+      ? String(latestWithEnd.endKm) 
+      : (driverData?.vehicle?.currentOdometer 
+          ? String(driverData.vehicle.currentOdometer) 
+          : (driverData?.vehicle?.baseReading ? String(driverData.vehicle.baseReading) : ''))
+
     setDailyShiftForm({
       date: format(new Date(), 'yyyy-MM-dd'),
       startKm: defaultStart,
@@ -606,7 +747,9 @@ export default function DriverPage() {
       screenshotRapido: '',
       screenshotOla: '',
       screenshotUber: '',
-      notes: ''
+      notes: '',
+      isOffDuty: false,
+      offDutyReason: 'निजी अवकाश (Personal Leave)'
     })
     setShowSyncLog(true)
   }
@@ -640,7 +783,8 @@ export default function DriverPage() {
       const vPlate = driverData?.vehicle?.registrationNumber || 'MP09DS6685'
       const vModel = driverData?.vehicle?.model ? `${driverData.vehicle.make || ''} ${driverData.vehicle.model}`.trim() : 'Swift Dzire'
       const dName = driverData?.profile?.name || session?.user?.name || 'Driver'
-      const shiftTarget = Number(driverData?.profile?.profile?.dailyTarget || driverData?.profile?.dailyTarget || 2500)
+      const shiftTarget = Number(driverData?.profile?.profile?.dailyTarget || driverData?.profile?.dailyTarget || 2000)
+      const isOffDuty = Boolean(dailyShiftForm.isOffDuty)
 
       const payload = {
         vehiclePlate: vPlate,
@@ -649,13 +793,16 @@ export default function DriverPage() {
         driverId: session?.user?.id || 'vinay_id',
         driverName: dName,
         date: dailyShiftForm.date,
-        startKm: Number(dailyShiftForm.startKm) || 0,
-        endKm: Number(dailyShiftForm.endKm) || 0,
+        isOffDuty,
+        offDutyReason: isOffDuty ? (dailyShiftForm.offDutyReason || 'निजी अवकाश (Personal Leave)') : '',
+        status: isOffDuty ? 'holiday' : 'submitted',
+        startKm: isOffDuty ? 0 : (Number(dailyShiftForm.startKm) || 0),
+        endKm: isOffDuty ? 0 : (Number(dailyShiftForm.endKm) || 0),
         earnings: {
-          rapido: Number(dailyShiftForm.rapido) || 0,
-          ola: Number(dailyShiftForm.ola) || 0,
-          uber: Number(dailyShiftForm.uber) || 0,
-          offline: Number(dailyShiftForm.offline) || 0
+          rapido: isOffDuty ? 0 : (Number(dailyShiftForm.rapido) || 0),
+          ola: isOffDuty ? 0 : (Number(dailyShiftForm.ola) || 0),
+          uber: isOffDuty ? 0 : (Number(dailyShiftForm.uber) || 0),
+          offline: isOffDuty ? 0 : (Number(dailyShiftForm.offline) || 0)
         },
         screenshots: {
           rapido: dailyShiftForm.screenshotRapido,
@@ -664,12 +811,12 @@ export default function DriverPage() {
           general: [dailyShiftForm.screenshotRapido, dailyShiftForm.screenshotOla, dailyShiftForm.screenshotUber].filter(Boolean)
         },
         expenses: {
-          cng: Number(dailyShiftForm.cng) || 0,
-          puncture: Number(dailyShiftForm.puncture) || 0,
-          maintenance: Number(dailyShiftForm.maintenance) || 0,
-          toll: Number(dailyShiftForm.toll) || 0,
-          driverPass: Number(dailyShiftForm.driverPass) || 0,
-          other: Number(dailyShiftForm.other) || 0,
+          cng: isOffDuty ? 0 : (Number(dailyShiftForm.cng) || 0),
+          puncture: isOffDuty ? 0 : (Number(dailyShiftForm.puncture) || 0),
+          maintenance: isOffDuty ? 0 : (Number(dailyShiftForm.maintenance) || 0),
+          toll: isOffDuty ? 0 : (Number(dailyShiftForm.toll) || 0),
+          driverPass: isOffDuty ? 0 : (Number(dailyShiftForm.driverPass) || 0),
+          other: isOffDuty ? 0 : (Number(dailyShiftForm.other) || 0),
           otherNote: dailyShiftForm.otherNote
         },
         dailyTarget: shiftTarget,
@@ -736,27 +883,76 @@ export default function DriverPage() {
            }
         }
 
-        // SENIOR FIX: Create a collection record for the Admin Dashboard
+        const numAmount = Number(amount);
+        const shiftTarget = 2000;
+
+        // SENIOR FIX: Update or create daily shift log so target calculations reflect immediately
+        const existingLogs = [...(driverData?.dailyLogs || [])];
+        const logIdx = existingLogs.findIndex((l: any) => l.date === paymentDate || (l.date && l.date.startsWith(paymentDate)));
+        
+        let updatedLog: any = null;
+        if (logIdx !== -1) {
+          updatedLog = {
+            ...existingLogs[logIdx],
+            earnings: {
+              ...(existingLogs[logIdx].earnings || {}),
+              total: numAmount,
+              offline: numAmount
+            },
+            dailyTarget: shiftTarget,
+            targetAchieved: numAmount >= shiftTarget
+          };
+          existingLogs[logIdx] = updatedLog;
+        } else {
+          updatedLog = {
+            _id: 'shift_' + paymentDate,
+            vehiclePlate: driverData?.vehicle?.registrationNumber || 'MP09DS6685',
+            vehicleModel: driverData?.vehicle?.model ? `${driverData.vehicle.make || ''} ${driverData.vehicle.model}`.trim() : 'Swift Dzire',
+            driverId: session?.user?.id || 'vinay_id',
+            driverName: driverData?.profile?.name || session?.user?.name || 'Driver',
+            date: paymentDate,
+            startKm: 0,
+            endKm: 0,
+            totalKm: 0,
+            isOffDuty: false,
+            earnings: { total: numAmount, offline: numAmount },
+            expenses: { total: 0 },
+            netProfit: numAmount,
+            dailyTarget: shiftTarget,
+            targetAchieved: numAmount >= shiftTarget,
+            status: 'submitted'
+          };
+          existingLogs.push(updatedLog);
+        }
+
+        if (updatedLog) {
+          try {
+            await DailyLogRepository.save(updatedLog);
+          } catch (e) {
+            console.warn("DailyLogRepository save warning:", e);
+          }
+        }
+
+        // Create earning record
         const mockData = {
           _id: 'local_' + paymentDate,
           driverId: session?.user?.id || 'demo-rider',
           date: new Date(date),
-          amount: Number(amount),
+          amount: numAmount,
           status: 'paid',
-          type: 'rent_payment'
+          type: 'daily_earning'
         };
 
         const collectionData = {
           _id: 'coll_' + paymentDate + '_' + (session?.user?.id || 'demo'),
           riderId: session?.user?.id || 'demo-rider',
-          riderName: session?.user?.name || 'Rocky_bundela',
-          amount: Number(amount),
+          riderName: driverData?.profile?.name || session?.user?.name || 'Driver',
+          amount: numAmount,
           date: paymentDate,
           status: 'paid',
           updatedAt: new Date()
         };
 
-        // SENIOR FIX: Use Repositories for atomic persistence and sync broadcast
         await Promise.all([
           EarningRepository.save(mockData),
           CollectionRepository.save(collectionData)
@@ -775,7 +971,7 @@ export default function DriverPage() {
           } else {
             newEarnings.push(mockData);
           }
-          return { ...prev, earnings: newEarnings };
+          return { ...prev, earnings: newEarnings, dailyLogs: existingLogs };
         });
 
         const res = await fetch('/api/driver/daily-payment', { 
@@ -783,8 +979,8 @@ export default function DriverPage() {
             headers: { 'Content-Type': 'application/json' }, 
             body: JSON.stringify({ 
                 date: paymentDate, 
-                amount: Number(amount),
-                method: 'Online',
+                amount: numAmount,
+                method: 'Daily_Earning_Update',
                 screenshot: screenshotUrl || null,
                 status: 'paid'
             }) 
@@ -792,12 +988,10 @@ export default function DriverPage() {
 
         if (res.ok) { 
             const data = await res.json()
-            // Overwrite the temporary local record with the one from the server (if different)
             saveMockRecord('earnings', data.data)
             await fetchDriverData()
         } else {
             console.warn("Server sync skipped, using local registry.");
-            // We already updated the state, so we don't need to show an error to the user in Demo Mode
         }
     } catch (e) { 
         console.error("Local sync active", e);
@@ -827,6 +1021,13 @@ export default function DriverPage() {
       const isPast = !isFuture(date)
       
       const dateStr = format(date, 'yyyy-MM-dd')
+
+      // Match shift log from driverData.dailyLogs
+      const matchingLog = (driverData?.dailyLogs || []).find((l: any) => {
+        if (!l.date) return false;
+        return l.date === dateStr || l.date.startsWith(dateStr);
+      });
+
       // SENIOR FIX: Only take the MOST RECENT entry for each date to prevent summing errors
       const earnings = (driverData?.earnings || [])
         .filter((e: any) => {
@@ -844,11 +1045,22 @@ export default function DriverPage() {
 
       const paid = earnings.reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0)
       const expenses = earnings.reduce((sum: number, e: any) => sum + (Number(e.expense) || 0), 0)
+
+      // Calculate Day Earning from daily logs or fallback
+      const logEarned = matchingLog?.earnings?.total !== undefined && matchingLog?.earnings?.total !== null
+        ? Number(matchingLog.earnings.total)
+        : (matchingLog ? (Number(matchingLog.earnings?.rapido || 0) + Number(matchingLog.earnings?.ola || 0) + Number(matchingLog.earnings?.uber || 0) + Number(matchingLog.earnings?.offline || 0)) : 0);
+      
+      const dayEarned = logEarned > 0 ? logEarned : (Number(earnings[0]?.amount) || 0);
+      const isOffDuty = Boolean(matchingLog?.isOffDuty);
+      const dailyTarget = 2000; // Cab driver daily target: 2000rs (10hrs @ 200rs/hr)
+      const targetDifference = dayEarned - dailyTarget;
+      const isTargetMet = dayEarned >= dailyTarget;
       
       if (isPast) {
         totalPaid += paid
         totalExpenses += expenses
-        if (paid > 0 || expenses > 0) daysTracked++
+        if (paid > 0 || expenses > 0 || dayEarned > 0) daysTracked++
       }
       
       return {
@@ -857,6 +1069,12 @@ export default function DriverPage() {
         paid,
         expenses,
         isFuture: isFuture(date),
+        isPast,
+        dayEarned,
+        isOffDuty,
+        dailyTarget,
+        targetDifference,
+        isTargetMet,
         payment: { status: paid >= dailyRent ? 'paid' : (paid > 0 ? 'partial' : 'unpaid') }
       }
     })
@@ -896,15 +1114,19 @@ export default function DriverPage() {
         doc.text(`Rider: ${session?.user?.name || 'N/A'}`, 14, 30);
         doc.text(`Month: ${format(new Date(selectedYear, selectedMonth), 'MMMM yyyy')}`, 14, 36);
         
-        const tableColumn = ["Date", "Target (INR)", "Paid (INR)", "Status"];
+        const tableColumn = ["Date", "Target vs Earning", "Daily Earning", "Status"];
         const tableRows = ledgerData
           .filter(day => !day.isFuture)
           .sort((a, b) => a.date.getTime() - b.date.getTime())
           .map(day => [
-            format(day.date, 'dd MMM yyyy'),
-            dailyRent.toString(),
-            day.paid.toString(),
-            day.paid >= dailyRent ? 'Paid' : 'Due'
+            format(day.date, 'dd/MM/yyyy'),
+            day.isOffDuty 
+              ? 'Off Duty' 
+              : day.isTargetMet 
+                ? `OK (+INR ${day.targetDifference})` 
+                : `-INR ${Math.abs(day.targetDifference)} (Earned: INR ${day.dayEarned}/2000)`,
+            (day.dayEarned || day.paid) ? `INR ${day.dayEarned || day.paid}` : 'INR 0',
+            (day.dayEarned > 0 || day.paid > 0) ? 'Saved' : 'Due'
           ]);
           
         autoTable(doc, {
@@ -1002,29 +1224,31 @@ export default function DriverPage() {
     return acc;
   }, 0);
   const monthEarning = logsMonthSum;
+  const ledgerMonthEarned = ledgerData.filter(d => !d.isFuture).reduce((acc: number, d: any) => acc + (d.dayEarned || 0), 0);
+  const effectiveMonthEarning = Math.max(monthEarning, ledgerMonthEarned);
 
   // Reusable Monthly Rent Ledger Section
   const dailySettlementView = (
     <div className="space-y-4">
       {/* Full Month Ledger Table */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-50 to-indigo-50/20">
-          <div>
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 bg-gradient-to-r from-slate-50 to-indigo-50/20">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-base sm:text-lg">📒</span>
-              <h3 className="font-extrabold text-base sm:text-lg text-slate-900 flex items-center gap-1.5">
-                किराया बहीखाता (Monthly Rent Ledger)
+              <span className="text-lg">📒</span>
+              <h3 className="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">
+                दैनिक कमाई व रेंट बहीखाता (Monthly Ledger)
               </h3>
             </div>
-            <p className="text-xs text-slate-500 font-semibold mt-0.5">
-              प्रतिदिन निर्धारित कार EMI: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> (मासिक ₹13,950 EMI) • भुगतान व रसीद रिकॉर्ड
+            <p className="text-xs text-slate-500 font-medium">
+              दैनिक लक्ष्य: <strong className="text-slate-800 font-bold">₹2,000 / दिन</strong> • कार रेंट: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong>
             </p>
           </div>
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="flex bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
+            <div className="flex bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs shrink-0">
               <select 
                 aria-label="Select Month"
-                className="bg-transparent border-0 px-3 py-2 text-xs font-bold text-slate-800 focus:ring-0 outline-none cursor-pointer"
+                className="bg-transparent border-0 px-3 py-1.5 text-xs font-bold text-slate-800 focus:ring-0 outline-none cursor-pointer"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
               >
@@ -1034,7 +1258,7 @@ export default function DriverPage() {
               </select>
               <select 
                 aria-label="Select Year"
-                className="bg-transparent border-0 border-l border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 focus:ring-0 outline-none cursor-pointer"
+                className="bg-transparent border-0 border-l border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:ring-0 outline-none cursor-pointer"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
               >
@@ -1043,37 +1267,39 @@ export default function DriverPage() {
                 ))}
               </select>
             </div>
-            <Button 
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  localStorage.removeItem('mock_earnings');
-                  localStorage.removeItem('mock_collections');
-                }
-                setDriverData((prev: any) => prev ? ({ ...prev, earnings: [] }) : prev);
-              }} 
-              size="sm" 
-              variant="outline"
-              className="h-9 rounded-md border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3"
-              title="नवंबर के सभी रिकॉर्ड खाली कर ऑल पेंडिंग करें"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-700" /> <span>ऑल पेंडिंग (Reset)</span>
-            </Button>
-            <Button onClick={exportLedgerToPDF} size="sm" className="h-9 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3.5">
-              <Download className="h-3.5 w-3.5" /> <span>Export PDF</span>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button 
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    localStorage.removeItem('mock_earnings');
+                    localStorage.removeItem('mock_collections');
+                  }
+                  setDriverData((prev: any) => prev ? ({ ...prev, earnings: [] }) : prev);
+                }} 
+                size="sm" 
+                variant="outline"
+                className="h-8 rounded-lg border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold transition-all shadow-xs text-xs cursor-pointer gap-1 px-2.5"
+                title="सभी रिकॉर्ड खाली करें"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-amber-700" /> <span>रीसेट</span>
+              </Button>
+              <Button onClick={exportLedgerToPDF} size="sm" className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3">
+                <Download className="h-3.5 w-3.5" /> <span>Export PDF</span>
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* Rent Quick Summary Pills */}
+        {/* Rent & Earnings Quick Summary Pills */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 bg-slate-50/60 border-b border-slate-100 text-xs">
           <div className="bg-white p-2.5 rounded-md border border-slate-200/80">
-            <span className="text-[10px] font-bold uppercase text-slate-400 block">कुल जमा किराया</span>
-            <span className="text-sm font-extrabold text-emerald-600">₹{totalPaid.toLocaleString('en-IN')}</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">कुल माह कमाई (Total Earning)</span>
+            <span className="text-sm font-extrabold text-emerald-600">₹{effectiveMonthEarning.toLocaleString('en-IN')}</span>
           </div>
           <div className="bg-white p-2.5 rounded-md border border-slate-200/80">
-            <span className="text-[10px] font-bold uppercase text-slate-400 block">आज का स्टेटस</span>
-            <span className={cn("text-sm font-extrabold", isTodayPaid ? "text-emerald-600" : "text-amber-600")}>
-              {isTodayPaid ? "जमा है ✓" : "भुगतान बाकी ⚡"}
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">आज का टारगेट स्टेटस</span>
+            <span className={cn("text-sm font-extrabold", todayEarning >= 2000 ? "text-emerald-600" : "text-amber-600")}>
+              {todayEarning >= 2000 ? "लक्ष्य पूरा ✓" : "लक्ष्य बाकी ⚡"}
             </span>
           </div>
           <div className="bg-white p-2.5 rounded-md border border-slate-200/80 col-span-2 sm:col-span-1">
@@ -1082,12 +1308,126 @@ export default function DriverPage() {
           </div>
         </div>
 
+        {/* Target Performance Row (Daily / Weekly / Monthly Target Status & Real Achieved Earning) */}
+        <div className="p-3.5 sm:p-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-base sm:text-lg">🎯</span>
+              <div>
+                <h4 className="font-black text-xs sm:text-sm text-white tracking-tight flex items-center gap-1.5">
+                  ड्राइवर अर्निंग लक्ष्य (Driver Earning Target Status)
+                </h4>
+                <p className="text-[10px] text-slate-300 font-medium">
+                  दैनिक लक्ष्य: <strong className="text-amber-300 font-bold">₹2,000 / दिन</strong> (10 घंटे कार्य @ ₹200/घं.) • ऑटो-कैलकुलेटेड
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] text-emerald-300 font-extrabold bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 rounded-full self-start sm:self-auto">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>लाइव अचीवमेंट सिंक</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {/* 1. Daily Target Card */}
+            <div className="bg-white/10 hover:bg-white/15 transition-all rounded-xl p-3 border border-white/10 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 mb-1.5">
+                <span className="text-[11px] font-black uppercase text-indigo-200 tracking-wider flex items-center gap-1">
+                  <span>📅</span> दैनिक लक्ष्य (Daily)
+                </span>
+                <Badge className={cn("text-[10px] font-black border-0 px-2 py-0.5 shadow-2xs", 
+                  todayEarning >= 2000 ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+                )}>
+                  {todayEarning >= 2000 ? `✓ OK (+₹${(todayEarning - 2000).toLocaleString('en-IN')})` : `-₹${(2000 - todayEarning).toLocaleString('en-IN')} बाकी`}
+                </Badge>
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between text-xs mb-1">
+                  <span className="text-slate-300 font-medium text-[11px]">टारगेट: ₹2,000 (10h)</span>
+                  <span className="text-amber-300 font-extrabold text-[11px]">{Math.min(100, Math.round((todayEarning / 2000) * 100))}%</span>
+                </div>
+                <div className="w-full bg-black/30 h-1.5 rounded-full overflow-hidden mb-2">
+                  <div 
+                    className={cn("h-full rounded-full transition-all duration-500", todayEarning >= 2000 ? "bg-emerald-400" : "bg-amber-400")}
+                    style={{ width: `${Math.min(100, Math.round((todayEarning / 2000) * 100))}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                  <span className="text-[11px] text-slate-300 font-semibold">वास्तविक कमाई (Achieved):</span>
+                  <span className="text-sm font-black text-white">₹{todayEarning.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Weekly Target Card */}
+            <div className="bg-white/10 hover:bg-white/15 transition-all rounded-xl p-3 border border-white/10 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 mb-1.5">
+                <span className="text-[11px] font-black uppercase text-indigo-200 tracking-wider flex items-center gap-1">
+                  <span>📊</span> साप्ताहिक लक्ष्य (Weekly)
+                </span>
+                <Badge className={cn("text-[10px] font-black border-0 px-2 py-0.5 shadow-2xs", 
+                  weekEarning >= 14000 ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+                )}>
+                  {weekEarning >= 14000 ? `✓ OK (+₹${(weekEarning - 14000).toLocaleString('en-IN')})` : `-₹${(14000 - weekEarning).toLocaleString('en-IN')} बाकी`}
+                </Badge>
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between text-xs mb-1">
+                  <span className="text-slate-300 font-medium text-[11px]">टारगेट: ₹14,000 (7 दिन)</span>
+                  <span className="text-amber-300 font-extrabold text-[11px]">{Math.min(100, Math.round((weekEarning / 14000) * 100))}%</span>
+                </div>
+                <div className="w-full bg-black/30 h-1.5 rounded-full overflow-hidden mb-2">
+                  <div 
+                    className={cn("h-full rounded-full transition-all duration-500", weekEarning >= 14000 ? "bg-emerald-400" : "bg-amber-400")}
+                    style={{ width: `${Math.min(100, Math.round((weekEarning / 14000) * 100))}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                  <span className="text-[11px] text-slate-300 font-semibold">वास्तविक कमाई (Achieved):</span>
+                  <span className="text-sm font-black text-white">₹{weekEarning.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Monthly Target Card */}
+            <div className="bg-white/10 hover:bg-white/15 transition-all rounded-xl p-3 border border-white/10 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 mb-1.5">
+                <span className="text-[11px] font-black uppercase text-indigo-200 tracking-wider flex items-center gap-1">
+                  <span>🏆</span> मासिक लक्ष्य (Monthly)
+                </span>
+                <Badge className={cn("text-[10px] font-black border-0 px-2 py-0.5 shadow-2xs", 
+                  effectiveMonthEarning >= 60000 ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+                )}>
+                  {effectiveMonthEarning >= 60000 ? `✓ OK (+₹${(effectiveMonthEarning - 60000).toLocaleString('en-IN')})` : `-₹${(60000 - effectiveMonthEarning).toLocaleString('en-IN')} बाकी`}
+                </Badge>
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between text-xs mb-1">
+                  <span className="text-slate-300 font-medium text-[11px]">टारगेट: ₹60,000 (30 दिन)</span>
+                  <span className="text-amber-300 font-extrabold text-[11px]">{Math.min(100, Math.round((effectiveMonthEarning / 60000) * 100))}%</span>
+                </div>
+                <div className="w-full bg-black/30 h-1.5 rounded-full overflow-hidden mb-2">
+                  <div 
+                    className={cn("h-full rounded-full transition-all duration-500", effectiveMonthEarning >= 60000 ? "bg-emerald-400" : "bg-amber-400")}
+                    style={{ width: `${Math.min(100, Math.round((effectiveMonthEarning / 60000) * 100))}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                  <span className="text-[11px] text-slate-300 font-semibold">वास्तविक कमाई (Achieved):</span>
+                  <span className="text-sm font-black text-white">₹{effectiveMonthEarning.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="p-0 overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">Date (तारीख)</th>
-                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-center">Paid (जमा राशि)</th>
+                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">लक्ष्य vs कमाई (Target ₹2,000)</th>
+                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-center">दैनिक कमाई (Daily Earning)</th>
                 <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-right">Status (स्थिति)</th>
               </tr>
             </thead>
@@ -1442,20 +1782,38 @@ export default function DriverPage() {
         {todayLog ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Badge className="bg-emerald-100 text-emerald-800 border-0 text-xs font-bold px-2.5 py-0.5">
-                  ✓ आज की शिफ्ट दर्ज है
-                </Badge>
-                <span className="text-xs text-slate-400 font-medium">
-                  {todayLog.startKm} → {todayLog.endKm} KM ({todayLog.totalKm} KM)
-                </span>
-              </div>
-              <h3 className="text-lg font-black text-slate-900">
-                कुल कमाई: ₹{todayLog.earnings?.total || 0} • खर्च: ₹{todayLog.expenses?.cng || 0}
-              </h3>
-              <p className="text-xs text-slate-500 font-medium">
-                शुद्ध लाभ: <strong className="text-emerald-600 font-bold">₹{todayLog.netProfit || 0}</strong> (Rapido, Ola, Uber, Offline)
-              </p>
+              {todayLog.isOffDuty ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-amber-100 text-amber-800 border-0 text-xs font-bold px-2.5 py-0.5">
+                      🏖️ आज छुट्टी / काम बंद दर्ज है (Holiday / Work Off)
+                    </Badge>
+                  </div>
+                  <h3 className="text-lg font-black text-slate-900">
+                    कारण: {todayLog.offDutyReason || 'अवकाश (Off Duty)'}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    मीटर रन: 0 KM • प्लेटफ़ॉर्म कमाई: ₹0 (ऑफ ड्यूटी)
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-emerald-100 text-emerald-800 border-0 text-xs font-bold px-2.5 py-0.5">
+                      ✓ आज की शिफ्ट दर्ज है
+                    </Badge>
+                    <span className="text-xs text-slate-400 font-medium">
+                      {todayLog.startKm} → {todayLog.endKm} KM ({todayLog.totalKm} KM)
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-black text-slate-900">
+                    कुल कमाई: ₹{todayLog.earnings?.total || 0} • खर्च: ₹{todayLog.expenses?.cng || 0}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    शुद्ध लाभ: <strong className="text-emerald-600 font-bold">₹{todayLog.netProfit || 0}</strong> (Rapido, Ola, Uber, Offline)
+                  </p>
+                </>
+              )}
             </div>
             <Button
               onClick={openDailyShiftModal}
@@ -1583,31 +1941,50 @@ export default function DriverPage() {
                 <div key={log._id || idx} className="p-6 hover:bg-slate-50/50 transition-colors space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-700 flex flex-col items-center justify-center shrink-0">
-                        <Gauge className="h-5 w-5" />
-                        <span className="text-[9px] font-black">{log.totalKm}k</span>
+                      <div className={cn(
+                        "h-12 w-12 rounded-2xl flex flex-col items-center justify-center shrink-0",
+                        log.isOffDuty ? "bg-amber-100 text-amber-800" : "bg-indigo-50 text-indigo-700"
+                      )}>
+                        {log.isOffDuty ? (
+                          <span className="text-xl">🏖️</span>
+                        ) : (
+                          <>
+                            <Gauge className="h-5 w-5" />
+                            <span className="text-[9px] font-black">{log.totalKm}k</span>
+                          </>
+                        )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-black text-slate-900 text-base">
-                            {log.date ? format(new Date(log.date), 'dd MMMM yyyy') : 'Recent Shift'}
+                            {log.date ? formatDateDDMMYYYY(log.date) : 'Recent Shift'}
                           </p>
-                          {log.targetAchieved ? (
+                          {log.isOffDuty ? (
+                            <Badge className="bg-amber-100 text-amber-800 border-0 text-[9px] font-black">🏖️ HOLIDAY / OFF DUTY</Badge>
+                          ) : log.targetAchieved ? (
                             <Badge className="bg-emerald-50 text-emerald-600 border-0 text-[9px] font-black">TARGET MET</Badge>
                           ) : (
                             <Badge className="bg-rose-50 text-rose-500 border-0 text-[9px] font-black">SHORTFALL</Badge>
                           )}
                         </div>
-                        <p className="text-xs text-slate-400 font-mono">
-                          Meter: {log.startKm?.toLocaleString()} KM → {log.endKm?.toLocaleString()} KM ({log.totalKm} KM run)
-                        </p>
+                        {log.isOffDuty ? (
+                          <p className="text-xs text-amber-700 font-semibold mt-0.5">
+                            अवकाश कारण: {log.offDutyReason || 'छुट्टी / काम बंद (Work Off)'}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-slate-400 font-mono">
+                            Meter: {log.startKm?.toLocaleString()} KM → {log.endKm?.toLocaleString()} KM ({log.totalKm} KM run)
+                          </p>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-4 text-right">
                       <div>
                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Net Profit</p>
-                        <p className="text-xl font-black text-emerald-600">₹{(log.netProfit || 0).toLocaleString('en-IN')}</p>
+                        <p className={cn("text-xl font-black", log.isOffDuty ? "text-slate-400" : "text-emerald-600")}>
+                          {log.isOffDuty ? "₹0 (Off)" : `₹${(log.netProfit || 0).toLocaleString('en-IN')}`}
+                        </p>
                       </div>
                       {hasProofs && (
                         <Button
@@ -2112,7 +2489,7 @@ export default function DriverPage() {
                   <tr key={item.id || i} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-3 py-2.5">
                       <p className="font-bold text-xs text-slate-800">
-                        {item.date}
+                        {formatDateDDMMYYYY(item.date)}
                       </p>
                       <p className="text-[10px] text-slate-400 truncate">{item.cardName}</p>
                     </td>
@@ -2126,7 +2503,18 @@ export default function DriverPage() {
                         ₹{Number(item.amount).toLocaleString('en-IN')}
                       </span>
                       <button
-                        onClick={() => setCardSpends(prev => prev.filter(c => c.id !== item.id))}
+                        onClick={async () => {
+                          const itemToDelete = item;
+                          setCardSpends(prev => prev.filter(c => c.id !== item.id && c._id !== item._id));
+                          try {
+                            const targetId = itemToDelete._id || itemToDelete.id;
+                            if (targetId && !String(targetId).startsWith('cc-')) {
+                              await fetch(`/api/credit-cards/spends/${targetId}`, { method: 'DELETE' });
+                            }
+                          } catch (err) {
+                            console.error('Failed to delete card spend from server:', err);
+                          }
+                        }}
                         className="block text-[10px] text-slate-400 hover:text-rose-500 font-bold ml-auto mt-0.5 cursor-pointer"
                       >
                         हटाएं
@@ -2234,11 +2622,25 @@ export default function DriverPage() {
         <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto">
           {/* Driver Identity */}
           <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-primary text-white font-black text-base flex items-center justify-center shadow-md shadow-primary/20">
-                VD
-              </div>
-              <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 bg-emerald-500 rounded-full border-2 border-white" title="Active Cab Vendor" />
+            <div 
+              className="relative group/avatar cursor-pointer shrink-0" 
+              onClick={() => setShowProfilePhotoModal(true)} 
+              title="प्रोफ़ाइल फोटो बदलें (Update Profile Picture)"
+            >
+              {driverPhoto ? (
+                <img 
+                  src={driverPhoto} 
+                  alt={driverName} 
+                  className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl object-cover border-2 border-primary/40 shadow-md shadow-primary/20 hover:scale-105 transition-all" 
+                />
+              ) : (
+                <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-primary text-white font-black text-base flex items-center justify-center shadow-md shadow-primary/20 hover:scale-105 transition-all">
+                  {driverInitials}
+                </div>
+              )}
+              <span className="absolute -bottom-1 -right-1 h-5 w-5 bg-primary text-white rounded-full flex items-center justify-center border-2 border-white shadow-xs group-hover/avatar:scale-110 transition-transform">
+                <Camera className="h-2.5 w-2.5" />
+              </span>
             </div>
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
@@ -2312,8 +2714,25 @@ export default function DriverPage() {
               </div>
 
               <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary/20 shrink-0">
-                  VD
+                <div 
+                  className="relative group/avatar cursor-pointer shrink-0" 
+                  onClick={() => { setIsMenuOpen(false); setShowProfilePhotoModal(true); }}
+                  title="प्रोफ़ाइल फोटो बदलें"
+                >
+                  {driverPhoto ? (
+                    <img 
+                      src={driverPhoto} 
+                      alt={driverName} 
+                      className="h-10 w-10 rounded-xl object-cover border border-primary/30 shadow-xs" 
+                    />
+                  ) : (
+                    <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary/20">
+                      {driverInitials}
+                    </div>
+                  )}
+                  <span className="absolute -bottom-1 -right-1 h-4 w-4 bg-primary text-white rounded-full flex items-center justify-center border border-white text-[8px]">
+                    <Camera className="h-2 w-2" />
+                  </span>
                 </div>
                 <div>
                   <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
@@ -2328,6 +2747,43 @@ export default function DriverPage() {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* PWA Mobile App Install Option */}
+            <div className="p-2 border-b border-slate-100 bg-indigo-50/50">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  promptInstall();
+                }}
+                className={cn(
+                  "w-full flex items-center justify-between p-2.5 rounded-xl transition-all cursor-pointer text-left shadow-2xs border",
+                  isInstalled
+                    ? "bg-emerald-50 text-emerald-900 border-emerald-200"
+                    : "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-indigo-600/20"
+                )}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={cn(
+                    "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
+                    isInstalled ? "bg-emerald-200 text-emerald-900" : "bg-white/20 text-white"
+                  )}>
+                    {isInstalled ? <CheckCircle2 className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0 truncate">
+                    <p className="text-xs font-black leading-tight truncate">
+                      {isInstalled ? '✓ ऐप इंस्टॉल्ड है (Installed)' : '📲 मोबाइल ऐप इंस्टॉल करें'}
+                    </p>
+                    <p className="text-[10px] font-medium leading-tight opacity-90 truncate">
+                      {isInstalled ? 'फुल स्क्रीन मोबाइल मोड एक्टिव' : 'फोन स्क्रीन पर असली ऐप की तरह जोड़ें'}
+                    </p>
+                  </div>
+                </div>
+                <Badge className={cn("text-[9px] font-bold px-1.5 py-0.5 shrink-0", isInstalled ? "bg-emerald-600 text-white" : "bg-white text-indigo-700")}>
+                  {isInstalled ? 'ACTIVE' : 'INSTALL'}
+                </Badge>
+              </button>
             </div>
 
             {/* Menu Items (Compact) */}
@@ -3038,16 +3494,31 @@ export default function DriverPage() {
             </div>
 
             <form 
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (!newSpendForm.amount || !newSpendForm.purpose) return;
+
+                const isJitendra = (session?.user as any)?.username === 'jitendra';
+                const currentDriverName = driverData?.user?.name || session?.user?.name || (isJitendra ? 'Jitendra Goswami' : 'Vinay Dobre');
+                const currentPlate = driverData?.vehicle?.plate || driverData?.vehicle?.registrationNumber || driverData?.profile?.assignedVehicleReg || (isJitendra ? 'MP09BH7647' : 'MP09DS6685');
+                const currentDriverId = session?.user?.id || (isJitendra ? '6b09477b51929ef0a8c2190d' : '6b09477b51929ef0a8c2190c');
+
+                const tempId = 'cc-' + Date.now();
                 const newSpend = {
-                  id: 'cc-' + Date.now(),
+                  id: tempId,
                   date: newSpendForm.date,
                   amount: Number(newSpendForm.amount),
                   purpose: newSpendForm.purpose,
-                  cardName: newSpendForm.cardName || 'Jupiter CSB Bank'
+                  merchant: newSpendForm.purpose,
+                  category: 'Driver Card Expense',
+                  cardName: newSpendForm.cardName || 'Jupiter CSB Bank',
+                  driverName: currentDriverName,
+                  driverId: currentDriverId,
+                  vehiclePlate: currentPlate,
+                  status: 'verified'
                 };
+
+                // Instant optimistic local update
                 setCardSpends(prev => [newSpend, ...prev]);
                 setShowAddSpendModal(false);
                 setNewSpendForm({
@@ -3056,6 +3527,21 @@ export default function DriverPage() {
                   purpose: '',
                   cardName: 'Jupiter CSB Bank'
                 });
+
+                // Persist to MongoDB API and trigger admin notification & SyncPulse
+                try {
+                  const res = await fetch('/api/credit-cards/spends', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newSpend)
+                  });
+                  if (res.ok) {
+                    const saved = await res.json();
+                    setCardSpends(prev => prev.map(s => s.id === tempId ? { ...saved, id: saved._id || saved.id } : s));
+                  }
+                } catch (err) {
+                  console.error('Failed to sync card spend to server:', err);
+                }
               }} 
               className="flex flex-col flex-1 overflow-hidden min-h-0"
             >
@@ -3279,6 +3765,82 @@ export default function DriverPage() {
                       className="w-36 sm:w-44 h-10 rounded-lg bg-slate-50/70 border border-slate-300 font-bold text-slate-900 text-xs shadow-xs focus:bg-white"
                     />
                   </div>
+
+                  {/* Duty Status Selector: Working vs Holiday / Off Duty */}
+                  <div className="bg-slate-100 p-1.5 rounded-xl flex gap-1.5 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setDailyShiftForm(prev => ({ ...prev, isOffDuty: false }))}
+                      className={cn(
+                        "flex-1 py-2.5 px-3 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                        !dailyShiftForm.isOffDuty 
+                          ? "bg-white text-slate-900 shadow-xs border border-slate-200/80 font-black" 
+                          : "text-slate-500 hover:text-slate-800"
+                      )}
+                    >
+                      <span>🚖</span> ड्यूटी पर थे (Shift Active)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDailyShiftForm(prev => ({ ...prev, isOffDuty: true }))}
+                      className={cn(
+                        "flex-1 py-2.5 px-3 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                        dailyShiftForm.isOffDuty 
+                          ? "bg-amber-500 text-white shadow-xs font-black" 
+                          : "text-slate-500 hover:text-slate-800"
+                      )}
+                    >
+                      <span>🏖️</span> छुट्टी / काम बंद (Holiday / Off Duty)
+                    </button>
+                  </div>
+
+                  {dailyShiftForm.isOffDuty ? (
+                    <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-5 space-y-4 shadow-xs">
+                      <div className="flex items-center gap-2.5 text-amber-950 font-black text-sm">
+                        <span className="text-2xl">🏖️</span>
+                        <div>
+                          <p className="leading-tight">आज छुट्टी / काम बंद है (Holiday / Work Off)</p>
+                          <p className="text-[11px] text-amber-800/70 font-semibold mt-0.5">
+                            इस दिन की मीटर रीडिंग व प्लेटफ़ॉर्म कमाई भरना अनिवार्य नहीं है।
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold text-amber-950">
+                          छुट्टी का कारण (Reason for Holiday / Work Off)
+                        </Label>
+                        <Select
+                          value={dailyShiftForm.offDutyReason || 'निजी अवकाश (Personal Leave)'}
+                          onValueChange={(val) => setDailyShiftForm(prev => ({ ...prev, offDutyReason: val }))}
+                        >
+                          <SelectTrigger className="bg-white border-amber-300 text-xs font-bold h-11 rounded-lg text-slate-900">
+                            <SelectValue placeholder="कारण चुनें" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="निजी अवकाश (Personal Leave)">निजी अवकाश (Personal Leave)</SelectItem>
+                            <SelectItem value="तबीयत खराब / अस्वस्थ (Sick Leave)">तबीयत खराब / अस्वस्थ (Sick Leave)</SelectItem>
+                            <SelectItem value="गाड़ी सर्विस / मेंटेनेंस में (Vehicle Maintenance)">गाड़ी सर्विस / मेंटेनेंस में (Vehicle Maintenance)</SelectItem>
+                            <SelectItem value="त्योहार / पारिवारिक कार्य (Festival / Family Event)">त्योहार / पारिवारिक कार्य (Festival / Family Event)</SelectItem>
+                            <SelectItem value="अन्य कारण (Other Reason)">अन्य कारण (Other Reason)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold text-amber-950">
+                          विशेष टिप्पणी (Optional Notes)
+                        </Label>
+                        <Input
+                          placeholder="यदि कोई विशेष विवरण हो तो यहाँ लिखें..."
+                          value={dailyShiftForm.notes}
+                          onChange={(e) => setDailyShiftForm(prev => ({ ...prev, notes: e.target.value }))}
+                          className="bg-white border-amber-300 text-xs h-10 rounded-lg text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <>
 
                   {/* 2. Meter Readings & KM Run (Stable 1-Row Grid with Aligned Labels) */}
                   <div className="bg-gradient-to-br from-sky-50/90 via-white to-sky-50/40 border border-sky-100 rounded-xl p-4 sm:p-5 space-y-3 shadow-xs">
@@ -3566,6 +4128,8 @@ export default function DriverPage() {
                       className="h-10 rounded-lg bg-slate-50/70 border border-slate-300 font-medium text-slate-900 placeholder:text-slate-400 text-xs shadow-xs focus:bg-white"
                     />
                   </div>
+                </>
+              )}
 
                 </div>
                 {/* Sticky Bottom Action Bar (Contained & No Overflow) */}
@@ -3573,9 +4137,15 @@ export default function DriverPage() {
                   <div className="max-w-2xl mx-auto w-full space-y-1.5">
                     {/* Live Preview Stats */}
                     <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 px-1">
-                      <span>⚡ रन: <strong className="text-slate-800 font-black">{liveKm} KM</strong></span>
-                      <span>💵 ग्रॉस: <strong className="text-emerald-600 font-black">₹{liveGross}</strong></span>
-                      <span>🏆 बचत: <strong className="text-purple-700 font-black">₹{liveNet}</strong></span>
+                      {dailyShiftForm.isOffDuty ? (
+                        <span className="text-amber-700 font-black">🏖️ स्थिति: आज काम बंद / छुट्टी (Holiday / Work Off)</span>
+                      ) : (
+                        <>
+                          <span>⚡ रन: <strong className="text-slate-800 font-black">{liveKm} KM</strong></span>
+                          <span>💵 ग्रॉस: <strong className="text-emerald-600 font-black">₹{liveGross}</strong></span>
+                          <span>🏆 बचत: <strong className="text-purple-700 font-black">₹{liveNet}</strong></span>
+                        </>
+                      )}
                     </div>
 
                     {/* Action Buttons Row */}
@@ -3590,10 +4160,19 @@ export default function DriverPage() {
                       </Button>
                       <Button
                         type="submit"
-                        disabled={isSubmitting || !dailyShiftForm.startKm || !dailyShiftForm.endKm}
-                        className="flex-1 min-w-0 h-11 rounded-lg bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white font-black text-xs sm:text-sm shadow-md shadow-primary/25 cursor-pointer active:scale-98 transition-all disabled:opacity-50 truncate px-2"
+                        disabled={isSubmitting || (!dailyShiftForm.isOffDuty && (!dailyShiftForm.startKm || !dailyShiftForm.endKm))}
+                        className={cn(
+                          "flex-1 min-w-0 h-11 rounded-lg font-black text-xs sm:text-sm shadow-md cursor-pointer active:scale-98 transition-all disabled:opacity-50 truncate px-2",
+                          dailyShiftForm.isOffDuty
+                            ? "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
+                            : "bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white shadow-primary/25"
+                        )}
                       >
-                        {isSubmitting ? 'सुरक्षित हो रहा है...' : '+ आज का काम दर्ज करें 🚀'}
+                        {isSubmitting 
+                          ? 'सुरक्षित हो रहा है...' 
+                          : dailyShiftForm.isOffDuty 
+                            ? '🏖️ आज की छुट्टी दर्ज करें (Save Holiday / Off Duty)' 
+                            : '+ आज का काम दर्ज करें 🚀'}
                       </Button>
                     </div>
                   </div>
@@ -3681,6 +4260,133 @@ export default function DriverPage() {
           </DialogContent>
         </Dialog>
       )}
+      {/* Driver Profile Photo Upload Modal */}
+      <Dialog open={showProfilePhotoModal} onOpenChange={setShowProfilePhotoModal}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-6 bg-white shadow-2xl border-slate-200">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+              <Camera className="h-5 w-5 text-primary" />
+              <span>चालक प्रोफ़ाइल फोटो (Driver Profile Picture)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-medium">
+              अपनी पासपोर्ट या सेल्फी फोटो अपलोड करें। यह फोटो आपके ड्राइवर पोर्टल व मास्टर एडमिन डैशबोर्ड पर दिखेगी।
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col items-center justify-center py-4 space-y-4">
+            {/* Current Photo Preview */}
+            <div className="relative">
+              {driverPhoto ? (
+                <img 
+                  src={driverPhoto} 
+                  alt="Driver Profile" 
+                  className="h-28 w-28 rounded-3xl object-cover border-4 border-primary/20 shadow-xl"
+                />
+              ) : (
+                <div className="h-28 w-28 rounded-3xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-primary text-white font-black text-3xl flex items-center justify-center shadow-xl shadow-primary/20">
+                  {driverInitials}
+                </div>
+              )}
+            </div>
+
+            {photoUploadSuccess && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-in fade-in">
+                <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{photoUploadSuccess}</span>
+              </div>
+            )}
+
+            {/* Upload Controls */}
+            <div className="w-full space-y-3 pt-2">
+              <label className="cursor-pointer block">
+                <div className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-primary/20 flex items-center justify-center gap-2 active:scale-95 transition-all">
+                  <Upload className="h-4 w-4" />
+                  <span>{isUploadingPhoto ? 'फोटो अपलोड हो रही है...' : 'नई फोटो चुनें (Choose / Upload Photo)'}</span>
+                </div>
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  className="hidden" 
+                  disabled={isUploadingPhoto}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    // Instant preview of user's real uploaded photo
+                    const tempPreview = URL.createObjectURL(file)
+                    setDriverPhoto(tempPreview)
+                    setIsUploadingPhoto(true)
+                    try {
+                      const fd = new FormData()
+                      fd.append('file', file)
+                      fd.append('category', 'avatars')
+                      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+                      const data = await res.json()
+                      if (res.ok && data.url) {
+                        setDriverPhoto(data.url)
+                        const userKey = session?.user?.username || session?.user?.name || 'default_driver'
+                        localStorage.setItem(`smarttracker_driver_photo_${userKey}`, data.url)
+                        
+                        if (session?.user?.id) {
+                          await fetch(`/api/users/${session.user.id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ profile: { photoUrl: data.url } })
+                          })
+                        }
+                        setPhotoUploadSuccess('प्रोफ़ाइल फोटो सफलतापूर्वक सेव हो गई!')
+                        setTimeout(() => {
+                          setPhotoUploadSuccess('')
+                          setShowProfilePhotoModal(false)
+                        }, 1500)
+                      }
+                    } catch (err) {
+                      console.error('Photo upload failed:', err)
+                    } finally {
+                      setIsUploadingPhoto(false)
+                    }
+                  }}
+                />
+              </label>
+
+              {driverPhoto && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={async () => {
+                    setDriverPhoto(null)
+                    const userKey = session?.user?.username || session?.user?.name || 'default_driver'
+                    localStorage.removeItem(`smarttracker_driver_photo_${userKey}`)
+                    if (session?.user?.id) {
+                      await fetch(`/api/users/${session.user.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ profile: { photoUrl: '' } })
+                      })
+                    }
+                    setPhotoUploadSuccess('फोटो हटा दी गई!')
+                    setTimeout(() => {
+                      setPhotoUploadSuccess('')
+                      setShowProfilePhotoModal(false)
+                    }, 1200)
+                  }}
+                  className="h-10 w-full rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" /> फोटो हटाएं (Remove Photo)
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowProfilePhotoModal(false)}
+                className="h-10 w-full rounded-xl text-slate-500 font-bold text-xs"
+              >
+                बंद करें (Close)
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

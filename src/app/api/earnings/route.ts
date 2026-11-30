@@ -3,6 +3,7 @@ import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { ObjectId } from 'mongodb'
+import { createAdminNotification } from '@/lib/notifications'
 
 export async function GET(request: NextRequest) {
   try {
@@ -62,6 +63,19 @@ export async function POST(request: NextRequest) {
       { $set: earningRecord },
       { upsert: true }
     )
+
+    // Notify Admin about driver earnings update
+    const dName = session.user.name || session.user.username || 'चालक'
+    await createAdminNotification({
+      type: 'daily_log',
+      priority: 'medium',
+      title: `📊 प्लेटफार्म कमाई दर्ज: ${dName}`,
+      message: `${dName} ने तारीख ${earningDate.toISOString().split('T')[0]} की कमाई ₹${earningRecord.total.toLocaleString('en-IN')} (Ola/Uber/Rapido) दर्ज की।`,
+      targetId: session.user.id,
+      targetType: 'daily_log',
+      vendorName: dName,
+      vendorRole: 'driver'
+    })
 
     return NextResponse.json({ message: 'Earnings submitted successfully', data: earningRecord })
   } catch (error) {

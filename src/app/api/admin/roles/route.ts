@@ -27,10 +27,10 @@ const DEFAULT_SYSTEM_USERS = [
     status: 'active'
   },
   {
-    username: 'aaryan',
-    name: 'Aaryan Vernekar',
+    username: 'jitendra',
+    name: 'Jitendra Goswami',
     role: 'cab_vendor',
-    phone: '+91 98262 22222',
+    phone: '+91 7909565772',
     assignedVehicle: 'Hyundai Aura',
     assignedVehicleReg: 'MP09BH7647',
     assignedAsset: 'Hyundai Aura (MP09BH7647)',

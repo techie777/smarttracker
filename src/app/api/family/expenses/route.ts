@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
+import { createAdminNotification } from '@/lib/notifications'
 
 export const dynamic = 'force-dynamic'
 
@@ -97,6 +98,18 @@ export async function POST(req: Request) {
       { $set: updateData },
       { upsert: true }
     )
+
+    // Notify Admin about home expense update
+    await createAdminNotification({
+      type: 'expense',
+      priority: 'low',
+      title: `🏠 घरेलू खर्च दर्ज: ${updateData.date}`,
+      message: `${updateData.loggedBy || 'सदस्य'} ने ${updateData.date} का घरेलू खर्च ₹${updateData.total.toLocaleString('en-IN')} (${updateData.paymentMode}) दर्ज किया।`,
+      targetId: updateData.date,
+      targetType: 'expense',
+      vendorName: updateData.loggedBy || 'सदस्य',
+      vendorRole: 'family'
+    })
 
     return NextResponse.json({ success: true, log: updateData })
   } catch (error: any) {

@@ -522,7 +522,7 @@ export default function ChallansPage() {
                   onValueChange={(val) => {
                     const match = vehicles.find(v => v.registrationNumber === val)
                     const model = val === 'MP09DS6685' ? 'Maruti Suzuki Swift Dzire' : val === 'MP09BH7647' ? 'Hyundai Aura' : `${match?.make || ''} ${match?.model || ''}`.trim()
-                    const driver = val === 'MP09DS6685' ? 'Vinay Dobre' : val === 'MP09BH7647' ? 'Aaryan Vernekar' : match?.driver?.profile?.name || ''
+                    const driver = val === 'MP09DS6685' ? 'Vinay Dobre' : val === 'MP09BH7647' ? 'Jitendra Goswami' : match?.driver?.profile?.name || ''
                     setFormData(prev => ({ ...prev, vehiclePlate: val, vehicleModel: model, driverName: driver }))
                   }}
                 >

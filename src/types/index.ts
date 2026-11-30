@@ -89,7 +89,9 @@ export interface DailyLog {
   netAfterRent?: number; // netProfit - dailyRent
   profitPerKm?: number;
   targetAchieved?: boolean;
-  status?: 'submitted' | 'verified' | 'flagged';
+  isOffDuty?: boolean;
+  offDutyReason?: string;
+  status?: 'submitted' | 'verified' | 'flagged' | 'off_duty' | 'holiday';
   notes?: string;
   createdAt?: string | Date;
 }

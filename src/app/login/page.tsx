@@ -41,6 +41,7 @@ const ROLE_DISPLAY_NAMES: Record<RoleType, string> = {
 const KNOWN_USER_ROLES: Record<string, RoleType> = {
   admin: 'admin',
   vinay: 'cab_vendor',
+  jitendra: 'cab_vendor',
   aaryan: 'cab_vendor',
   sorabh: 'milk_vendor',
   home: 'home',
@@ -69,7 +70,7 @@ const ROLE_OPTIONS: RoleOption[] = [
     description: 'आवंटित वाहन (Swift Dzire / Hyundai Aura), दैनिक रनिंग मीटर, ओला/उबर/रैपिडो कमाई व डाक्यूमेंट्स।',
     presets: [
       { label: 'Vinay', username: 'vinay', vehicle: 'Swift Dzire' },
-      { label: 'Aaryan', username: 'aaryan', vehicle: 'Hyundai Aura' }
+      { label: 'Jitendra', username: 'jitendra', vehicle: 'Hyundai Aura' }
     ]
   },
   {

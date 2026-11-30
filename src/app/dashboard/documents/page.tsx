@@ -204,7 +204,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'fitness',
     orderIndex: 1,
     title: '1. Vehicle Fitness Certificate',
@@ -220,7 +220,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'permit',
     orderIndex: 2,
     title: '2. Vehicle Permit (Contract Carriage)',
@@ -236,7 +236,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'rc',
     orderIndex: 3,
     title: '3. Vehicle RC (Registration Certificate)',
@@ -253,7 +253,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'insurance',
     orderIndex: 4,
     title: '4. Vehicle Insurance (Commercial Taxi)',
@@ -269,7 +269,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'puc',
     orderIndex: 5,
     title: '5. Vehicle PUC (Pollution Certificate)',
@@ -285,7 +285,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'vehicle_invoice',
     orderIndex: 6,
     title: '6. Vehicle Purchase Invoice',
@@ -301,7 +301,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'quotation',
     orderIndex: 7,
     title: '7. Vehicle Quotation Sheet',
@@ -317,7 +317,7 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     category: 'fleet',
     vehiclePlate: 'MP09BH7647',
     vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Aaryan Vernekar',
+    driverName: 'Jitendra Goswami',
     docType: 'invoice_lists',
     orderIndex: 8,
     title: '8. Vehicle Maintenance & Invoice Lists',
@@ -429,13 +429,13 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '10 Jan 2024'
   },
 
-  // Aaryan Vernekar (Driver: Hyundai Aura)
+  // Jitendra Goswami (Driver: Hyundai Aura)
   {
-    id: 'aaryan-1-aadhar',
+    id: 'jitendra-1-aadhar',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'aadhar',
     orderIndex: 1,
     title: '1. Aadhar Card',
@@ -448,11 +448,11 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '04 Jun 2023'
   },
   {
-    id: 'aaryan-2-pan',
+    id: 'jitendra-2-pan',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'pan',
     orderIndex: 2,
     title: '2. PAN Card',
@@ -464,11 +464,11 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '18 Nov 2022'
   },
   {
-    id: 'aaryan-3-dl',
+    id: 'jitendra-3-dl',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'dl',
     orderIndex: 3,
     title: '3. Commercial Driving License',
@@ -480,11 +480,11 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '22 Aug 2019'
   },
   {
-    id: 'aaryan-4-voter',
+    id: 'jitendra-4-voter',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'voter_id',
     orderIndex: 4,
     title: '4. Voter ID Card',
@@ -496,11 +496,11 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '05 May 2021'
   },
   {
-    id: 'aaryan-5-joining',
+    id: 'jitendra-5-joining',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'joining_form',
     orderIndex: 5,
     title: '5. Joining Duty Form & Agreement',
@@ -512,11 +512,11 @@ const INITIAL_DOCUMENTS: SmartDoc[] = [
     lastUpdated: '01 Feb 2024'
   },
   {
-    id: 'aaryan-6-police',
+    id: 'jitendra-6-police',
     category: 'driver',
-    vehiclePlate: 'DRIVER_AARYAN',
-    vehicleName: 'Driver: Aaryan Vernekar',
-    driverName: 'Aaryan Vernekar (Hyundai Aura MP09BH7647)',
+    vehiclePlate: 'DRIVER_JITENDRA',
+    vehicleName: 'Driver: Jitendra Goswami',
+    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
     docType: 'police_verification',
     orderIndex: 6,
     title: '6. Police Verification Certificate',
@@ -631,7 +631,8 @@ export default function DocumentsPage() {
       'MP09DS6685': 'Maruti Suzuki Swift Dzire (CNG)',
       'MP09BH7647': 'Hyundai Aura (CNG)',
       'DRIVER_VINAY': 'Vinay Dobre (Driver)',
-      'DRIVER_AARYAN': 'Aaryan Vernekar (Driver)'
+      'DRIVER_JITENDRA': 'Jitendra Goswami (Driver)',
+      'DRIVER_AARYAN': 'Jitendra Goswami (Driver)'
     }
 
     const newDoc: SmartDoc = {
@@ -640,8 +641,8 @@ export default function DocumentsPage() {
       vehiclePlate: formData.vehiclePlate,
       vehicleName: vehicleNames[formData.vehiclePlate] || 'Fleet Vehicle',
       driverName: formData.category === 'driver' 
-        ? (formData.vehiclePlate.includes('VINAY') ? 'Vinay Dobre' : 'Aaryan Vernekar')
-        : (formData.vehiclePlate === 'MP09DS6685' ? 'Vinay Dobre' : 'Aaryan Vernekar'),
+        ? (formData.vehiclePlate.includes('VINAY') ? 'Vinay Dobre' : 'Jitendra Goswami')
+        : (formData.vehiclePlate === 'MP09DS6685' ? 'Vinay Dobre' : 'Jitendra Goswami'),
       docType: formData.docType as any,
       orderIndex: 9,
       title: formData.title || `${formData.docType.toUpperCase()} Document`,
@@ -1471,12 +1472,12 @@ export default function DocumentsPage() {
                   {formData.category === 'fleet' ? (
                     <>
                       <SelectItem value="MP09DS6685">Swift Dzire (MP09DS6685 - Vinay Dobre)</SelectItem>
-                      <SelectItem value="MP09BH7647">Hyundai Aura (MP09BH7647 - Aaryan Vernekar)</SelectItem>
+                      <SelectItem value="MP09BH7647">Hyundai Aura (MP09BH7647 - Jitendra Goswami)</SelectItem>
                     </>
                   ) : (
                     <>
                       <SelectItem value="DRIVER_VINAY">Vinay Dobre (Swift Dzire)</SelectItem>
-                      <SelectItem value="DRIVER_AARYAN">Aaryan Vernekar (Hyundai Aura)</SelectItem>
+                      <SelectItem value="DRIVER_JITENDRA">Jitendra Goswami (Hyundai Aura)</SelectItem>
                     </>
                   )}
                 </SelectContent>

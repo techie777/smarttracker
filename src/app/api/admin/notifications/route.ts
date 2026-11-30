@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
     const notifications = await db.collection('notifications')
       .find(query)
-      .sort({ priority: -1, createdAt: -1 })
+      .sort({ createdAt: -1 })
       .limit(50)
       .toArray()
 
