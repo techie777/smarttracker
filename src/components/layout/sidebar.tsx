@@ -37,7 +37,8 @@ import {
   ChevronRight,
   Type,
   Minus,
-  Plus
+  Plus,
+  LayoutDashboard
 } from 'lucide-react'
 import {
   Dialog,
@@ -172,15 +173,18 @@ const cabVendorItems: MenuItem[] = [
   },
 ]
 
+const masterDashboardItem: MenuItem = { 
+  name: 'Master Dashboard', 
+  subtitle: 'ऑल वर्टिकल्स लाइव हब', 
+  href: '/dashboard', 
+  icon: LayoutDashboard, 
+  iconBg: 'bg-primary/10 dark:bg-primary/20 border border-primary/20 dark:border-primary/30', 
+  iconColor: 'text-primary dark:text-purple-400', 
+  badge: 'HUB', 
+  badgeColor: 'bg-primary/15 text-primary dark:text-purple-300' 
+}
+
 const vehicleFleetItems: MenuItem[] = [
-  { 
-    name: 'फ्लीट ओवरव्यू', 
-    subtitle: 'समस्त गाड़ियां, ड्राइवर व आय विवरण', 
-    href: '/dashboard', 
-    icon: BarChart3, 
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800', 
-    iconColor: 'text-indigo-600 dark:text-indigo-400' 
-  },
   { 
     name: 'दैनिक रन व P&L', 
     subtitle: 'सभी वाहनों का दैनिक किलोमीटर व मुनाफा', 
@@ -486,8 +490,15 @@ export function Sidebar() {
         </div>
 
         {/* 2. Menu Navigation Options */}
-        <div className="flex-1 space-y-4 p-3 overflow-y-auto">
+        <div className="flex-1 space-y-3.5 p-3 overflow-y-auto">
           
+          {/* TOP ITEM: Master Dashboard (For Admin) */}
+          {isAdmin && (
+            <div className="space-y-1 pb-1">
+              {renderNavCard(masterDashboardItem)}
+            </div>
+          )}
+
           {/* A. डेयरी फार्मिंग मेन्यू (Milk Vendor / Admin) */}
           {(isAdmin || isMilkVendor) && (
             <div className="space-y-1.5">
