@@ -808,14 +808,14 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       {/* 1. Clean Minimal Header with List/Thumbnail Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-outline/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-outline/10">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-on-surface tracking-tight">Fleet & Driver Documents</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-on-surface tracking-tight">Fleet & Driver Documents</h1>
             <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/20 text-[10px] font-bold">100% Papers Valid</Badge>
           </div>
-          <p className="text-xs text-on-surface-variant font-medium mt-0.5">
-            8 Vehicle Papers (Fitness, Permit, RC, Insurance, PUC, Invoice, Quotation, Invoices) · 6 Driver KYC Papers
+          <p className="text-xs text-slate-400 font-medium mt-0.5">
+            वाहन व चालक के समस्त वैध दस्तावेज · 100% अनुपालन
           </p>
         </div>
 
@@ -846,107 +846,107 @@ export default function DocumentsPage() {
               title="List View"
             >
               <List className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">List View</span>
+              <span className="hidden sm:inline">List</span>
             </Button>
           </div>
 
           <Button
             onClick={() => setShowUploadModal(true)}
-            className="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-10 px-4 text-xs shadow-md shadow-primary/20 gap-1.5"
+            className="rounded-xl bg-primary hover:bg-primary/90 text-white font-bold h-9 sm:h-10 px-3.5 text-xs shadow-xs gap-1.5"
           >
-            <Plus className="h-4 w-4" /> Upload Document
+            <Plus className="h-4 w-4" /> दस्तावेज जोड़ें
           </Button>
         </div>
       </div>
 
-      {/* 2. Top 4 Document Health & Compliance KPI Cards (Simplified Clean Font Style) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 2. Top 4 Document Health & Compliance KPI Cards (Simplified & Clutter-Free) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {/* Total Documents */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
+        <div className="bg-surface rounded-xl p-3.5 sm:p-4 border border-outline/10 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Total Documents</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Documents</span>
             <FileText className="w-4 h-4 text-indigo-500" />
           </div>
-          <div className="mt-2">
-            <p className="text-2xl font-bold tracking-tight text-on-surface">{totalCount}</p>
-            <p className="text-xs text-emerald-600 font-semibold mt-0.5">16 Fleet + 12 Driver KYC</p>
+          <div className="mt-1">
+            <p className="text-2xl font-mono font-black text-on-surface">{totalCount}</p>
+            <p className="text-[11px] text-emerald-600 font-bold font-mono mt-0.5">16 Fleet · 12 KYC</p>
           </div>
         </div>
 
         {/* Fleet Vehicle Papers */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
+        <div className="bg-surface rounded-xl p-3.5 sm:p-4 border border-outline/10 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Fleet Papers</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fleet Papers</span>
             <Car className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="mt-2">
-            <p className="text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 whitespace-nowrap">8 Per Cab</p>
-            <p className="text-xs text-on-surface-variant font-medium mt-0.5 truncate">Fitness, Permit, RC, Ins, PUC...</p>
+          <div className="mt-1">
+            <p className="text-xl sm:text-2xl font-mono font-black text-emerald-600">8 / Cab</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">RC, Permit, Fitness, Ins</p>
           </div>
         </div>
 
         {/* Taxi Permits & Fitness */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
+        <div className="bg-surface rounded-xl p-3.5 sm:p-4 border border-outline/10 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">RTO Compliance</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">RTO Compliance</span>
             <ShieldCheck className="w-4 h-4 text-primary" />
           </div>
-          <div className="mt-2">
-            <p className="text-xl sm:text-2xl font-bold tracking-tight text-primary whitespace-nowrap">All MP Valid</p>
-            <p className="text-xs text-on-surface-variant font-medium mt-0.5 truncate">Indore RTO Authorized</p>
+          <div className="mt-1">
+            <p className="text-xl sm:text-2xl font-mono font-black text-primary">All MP Valid</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">Indore RTO Authorized</p>
           </div>
         </div>
 
         {/* Driver KYC */}
-        <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm flex flex-col justify-between">
+        <div className="bg-surface rounded-xl p-3.5 sm:p-4 border border-outline/10 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Driver KYC Papers</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Driver KYC Papers</span>
             <User className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="mt-2">
-            <p className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface whitespace-nowrap">6 Per Driver</p>
-            <p className="text-xs text-on-surface-variant font-medium mt-0.5 truncate">Aadhar, PAN, DL, Voter, Duty, Police</p>
+          <div className="mt-1">
+            <p className="text-xl sm:text-2xl font-mono font-black text-on-surface">6 / Driver</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">Aadhar, PAN, DL, Voter</p>
           </div>
         </div>
       </div>
 
       {/* 3. Navigation Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface rounded-2xl p-2.5 sm:p-3 border border-outline/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-surface rounded-xl p-2.5 border border-outline/10">
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
             variant={activeTab === 'all' ? 'default' : 'ghost'}
             onClick={() => setActiveTab('all')}
-            className={cn("h-8 rounded-xl font-bold text-xs px-3", activeTab === 'all' ? 'bg-primary text-white' : 'text-on-surface-variant')}
+            className={cn("h-7 rounded-lg font-bold text-xs px-2.5", activeTab === 'all' ? 'bg-primary text-white' : 'text-on-surface-variant')}
           >
-            All Papers ({totalCount})
+            All ({totalCount})
           </Button>
 
           <Button
             size="sm"
             variant={activeTab === 'swift' ? 'default' : 'ghost'}
             onClick={() => setActiveTab('swift')}
-            className={cn("h-8 rounded-xl font-bold text-xs px-3 gap-1.5", activeTab === 'swift' ? 'bg-primary text-white' : 'text-on-surface-variant')}
+            className={cn("h-7 rounded-lg font-bold text-xs px-2.5 gap-1", activeTab === 'swift' ? 'bg-primary text-white' : 'text-on-surface-variant')}
           >
-            <Car className="w-3.5 h-3.5" /> Swift Dzire ({swiftCount})
+            <Car className="w-3 h-3" /> Dzire ({swiftCount})
           </Button>
 
           <Button
             size="sm"
             variant={activeTab === 'aura' ? 'default' : 'ghost'}
             onClick={() => setActiveTab('aura')}
-            className={cn("h-8 rounded-xl font-bold text-xs px-3 gap-1.5", activeTab === 'aura' ? 'bg-primary text-white' : 'text-on-surface-variant')}
+            className={cn("h-7 rounded-lg font-bold text-xs px-2.5 gap-1", activeTab === 'aura' ? 'bg-primary text-white' : 'text-on-surface-variant')}
           >
-            <Car className="w-3.5 h-3.5" /> Hyundai Aura ({auraCount})
+            <Car className="w-3 h-3" /> Aura ({auraCount})
           </Button>
 
           <Button
             size="sm"
             variant={activeTab === 'driver' ? 'default' : 'ghost'}
             onClick={() => setActiveTab('driver')}
-            className={cn("h-8 rounded-xl font-bold text-xs px-3 gap-1.5", activeTab === 'driver' ? 'bg-primary text-white' : 'text-on-surface-variant')}
+            className={cn("h-7 rounded-lg font-bold text-xs px-2.5 gap-1", activeTab === 'driver' ? 'bg-primary text-white' : 'text-on-surface-variant')}
           >
-            <User className="w-3.5 h-3.5" /> Driver KYC ({driverCount})
+            <User className="w-3 h-3" /> Driver KYC ({driverCount})
           </Button>
         </div>
 
@@ -1023,14 +1023,14 @@ export default function DocumentsPage() {
                   </div>
 
                   {/* Metadata Details Box */}
-                  <div className="mt-3 pt-2.5 border-t border-outline/10 space-y-1.5 text-xs">
+                  <div className="mt-2.5 pt-2 border-t border-outline/10 space-y-1 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-on-surface-variant/70 font-medium">Doc / Policy No:</span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase">नंबर / ID</span>
                       <span className="font-mono font-bold text-on-surface text-[11px]">{doc.docNumber}</span>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-on-surface-variant/70 font-medium">Valid Till:</span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase">वैधता</span>
                       <span className="font-bold text-emerald-600 font-mono text-[11px] flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-emerald-600" />
                         {doc.validTill}
@@ -1045,9 +1045,9 @@ export default function DocumentsPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => setSelectedDoc(doc)}
-                    className="h-8 px-3 rounded-lg border-outline/20 font-bold text-xs gap-1.5 hover:bg-primary/5 hover:text-primary flex-1"
+                    className="h-7 px-3 rounded-lg border-outline/20 font-bold text-xs gap-1 hover:bg-primary/5 hover:text-primary flex-1"
                   >
-                    <Eye className="w-3.5 h-3.5 text-primary" /> View Document
+                    <Eye className="w-3.5 h-3.5 text-primary" /> देखें
                   </Button>
 
                   <Button
@@ -1056,8 +1056,8 @@ export default function DocumentsPage() {
                     onClick={() => {
                       setSelectedDoc(doc)
                     }}
-                    className="h-8 px-2.5 rounded-lg text-xs font-bold text-on-surface-variant hover:text-primary hover:bg-surface-container-high"
-                    title="Update / Replace"
+                    className="h-7 px-2.5 rounded-lg text-xs font-bold text-on-surface-variant hover:text-primary hover:bg-surface-container-high"
+                    title="अपडेट / बदलें"
                   >
                     <Upload className="w-3.5 h-3.5" />
                   </Button>

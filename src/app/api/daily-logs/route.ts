@@ -90,8 +90,9 @@ export async function POST(request: NextRequest) {
     const puncExp = Number(expenses?.puncture) || 0
     const maintExp = Number(expenses?.maintenance) || 0
     const tollExp = Number(expenses?.toll) || 0
+    const passExp = Number(expenses?.driverPass) || 0
     const othExp = Number(expenses?.other) || 0
-    const totalExpenses = cngExp + puncExp + maintExp + tollExp + othExp
+    const totalExpenses = cngExp + puncExp + maintExp + tollExp + passExp + othExp
 
     const dRent = Number(dailyRent) || 700
     const dTarget = Number(dailyTarget) || 2500
@@ -129,6 +130,7 @@ export async function POST(request: NextRequest) {
         puncture: puncExp,
         maintenance: maintExp,
         toll: tollExp,
+        driverPass: passExp,
         other: othExp,
         otherNote: expenses?.otherNote || '',
         total: totalExpenses

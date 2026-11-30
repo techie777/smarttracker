@@ -83,6 +83,7 @@ export default function DailyLogsPage() {
     puncture: '',
     maintenance: '',
     toll: '',
+    driverPass: '',
     other: '',
     otherNote: '',
     dailyTarget: '2500',
@@ -235,6 +236,7 @@ export default function DailyLogsPage() {
           puncture: Number(formData.puncture) || 0,
           maintenance: Number(formData.maintenance) || 0,
           toll: Number(formData.toll) || 0,
+          driverPass: Number(formData.driverPass) || 0,
           other: Number(formData.other) || 0,
           otherNote: formData.otherNote
         },
@@ -262,6 +264,7 @@ export default function DailyLogsPage() {
         puncture: '',
         maintenance: '',
         toll: '',
+        driverPass: '',
         other: '',
         otherNote: '',
         dailyTarget: '2500',
@@ -294,8 +297,9 @@ export default function DailyLogsPage() {
     const p = Number(formData.puncture) || 0
     const m = Number(formData.maintenance) || 0
     const t = Number(formData.toll) || 0
+    const pass = Number(formData.driverPass) || 0
     const oth = Number(formData.other) || 0
-    const totExp = c + p + m + t + oth
+    const totExp = c + p + m + t + pass + oth
 
     const net = totEarn - totExp
     const rent = Number(formData.dailyRent) || 700
@@ -773,6 +777,16 @@ export default function DailyLogsPage() {
                     className="h-12 rounded-2xl bg-slate-50 border-0 font-bold"
                   />
                 </div>
+                <div className="space-y-1 col-span-2 sm:col-span-4">
+                  <Label className="text-[10px] font-black uppercase text-slate-400">Ola / Uber / Rapido Driver Pass (₹)</Label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={formData.driverPass}
+                    onChange={(e) => setFormData({ ...formData, driverPass: e.target.value })}
+                    className="h-12 rounded-2xl bg-slate-50 border-0 font-bold"
+                  />
+                </div>
               </div>
             </div>
 
@@ -944,6 +958,9 @@ export default function DailyLogsPage() {
                   <div className="flex justify-between"><span>Puncture / Tyre</span><span className="font-bold text-rose-500">₹{activeLog.expenses?.puncture || 0}</span></div>
                   <div className="flex justify-between"><span>Maintenance</span><span className="font-bold text-slate-900">₹{activeLog.expenses?.maintenance || 0}</span></div>
                   <div className="flex justify-between"><span>Toll / Parking</span><span className="font-bold text-slate-900">₹{activeLog.expenses?.toll || 0}</span></div>
+                  {activeLog.expenses?.driverPass ? (
+                    <div className="flex justify-between"><span>Driver Pass</span><span className="font-bold text-slate-900">₹{activeLog.expenses.driverPass}</span></div>
+                  ) : null}
                   {activeLog.expenses?.other ? (
                     <div className="flex justify-between"><span>Other ({activeLog.expenses.otherNote || 'Misc'})</span><span className="font-bold text-slate-900">₹{activeLog.expenses.other}</span></div>
                   ) : null}

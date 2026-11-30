@@ -936,80 +936,80 @@ function VehiclesContent() {
         </Sheet>
       </div>
 
-      {/* 1. Sleek 3 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-surface p-4 sm:p-5 rounded-2xl shadow-sm border border-outline/10 flex flex-col justify-between">
+      {/* 1. Sleek 3 KPI Cards (Minimal & Text-Free) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-surface p-4 rounded-xl shadow-xs border border-outline/10 flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Active Fleet</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Fleet</span>
             <Car className="h-4 w-4 text-primary" />
           </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-on-surface">{vehicles.length} Cabs</p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Swift Dzire & Hyundai Aura</p>
+          <div className="mt-1">
+            <p className="text-2xl font-mono font-black text-on-surface">{vehicles.length} Cabs</p>
+            <p className="text-[11px] text-emerald-600 font-bold font-mono mt-0.5">MP09DS6685 · MP09BH7647</p>
           </div>
         </div>
 
-        <div className="bg-surface p-4 sm:p-5 rounded-2xl shadow-sm border border-outline/10 flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl shadow-xs border border-outline/10 flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Daily Target</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Daily Target</span>
             <Wallet className="h-4 w-4 text-emerald-600" />
           </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-emerald-600">₹1,400 / day</p>
-            <p className="text-[11px] text-on-surface-variant font-medium mt-0.5">₹700 per cab fixed rent</p>
+          <div className="mt-1">
+            <p className="text-2xl font-mono font-black text-emerald-600">₹1,400 <span className="text-xs font-bold text-slate-400">/ दिन</span></p>
+            <p className="text-[11px] text-slate-400 font-bold font-mono mt-0.5">₹700 / Cab Fixed</p>
           </div>
         </div>
 
-        <div className="bg-surface p-4 sm:p-5 rounded-2xl shadow-sm border border-outline/10 flex flex-col justify-between">
+        <div className="bg-surface p-4 rounded-xl shadow-xs border border-outline/10 flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Fleet Status</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fleet Status</span>
             <ShieldCheck className="h-4 w-4 text-indigo-500" />
           </div>
-          <div className="mt-2">
-            <p className="text-2xl sm:text-3xl font-mono font-bold text-on-surface">100% Active</p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">All papers verified</p>
+          <div className="mt-1">
+            <p className="text-2xl font-mono font-black text-on-surface">100% Active</p>
+            <p className="text-[11px] text-emerald-600 font-bold mt-0.5">All Papers Verified</p>
           </div>
         </div>
       </div>
 
       {/* 2. Core Fleet Vehicles Spotlight: Swift Dzire & Hyundai Aura */}
       <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-on-surface tracking-tight">Core Fleet Vehicles</h2>
-            <p className="text-xs text-on-surface-variant font-medium">Primary commercial cab assets</p>
+            <h2 className="text-base font-black text-on-surface tracking-tight">Core Fleet Vehicles</h2>
+            <p className="text-[11px] text-slate-400 font-medium">व्यावसायिक कैब परिसंपत्तियां (2 Live)</p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button asChild size="sm" variant="outline" className="h-8 rounded-xl font-bold text-xs gap-1.5 border-outline/20 hover:bg-surface-container-high">
+          <div className="flex items-center gap-1.5">
+            <Button asChild size="sm" variant="outline" className="h-7 rounded-lg font-bold text-xs gap-1 border-outline/20 hover:bg-surface-container-high">
               <Link href="/dashboard/daily-logs">
-                <Gauge className="h-3.5 w-3.5 text-primary" /> Shift Runs & P&L
+                <Gauge className="h-3 w-3 text-primary" /> रन व P&L
               </Link>
             </Button>
-            <Button asChild size="sm" variant="outline" className="h-8 rounded-xl font-bold text-xs gap-1.5 border-outline/20 hover:bg-surface-container-high">
+            <Button asChild size="sm" variant="outline" className="h-7 rounded-lg font-bold text-xs gap-1 border-outline/20 hover:bg-surface-container-high">
               <Link href="/dashboard/challans">
-                <ShieldCheck className="h-3.5 w-3.5 text-rose-500" /> Challans
+                <ShieldCheck className="h-3 w-3 text-rose-500" /> चालान
               </Link>
             </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {/* 1st Vehicle: Swift Dzire MP09DS6685 */}
-          <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm hover:border-primary/30 transition-all flex flex-col justify-between space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <Car className="h-6 w-6" />
+          <div className="bg-surface rounded-xl p-4 border border-outline/10 shadow-xs hover:border-primary/30 transition-all flex flex-col justify-between space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Car className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-base text-on-surface">Swift Dzire (CNG)</span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-900 text-white font-mono font-bold text-xs">
+                    <span className="font-black text-sm sm:text-base text-on-surface">Swift Dzire (CNG)</span>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono font-bold text-xs">
                       MP09DS6685
                     </span>
                   </div>
-                  <p className="text-xs text-on-surface-variant font-medium mt-1">
-                    Driver: <strong className="text-on-surface">Vinay Dobre</strong> · Rent: <strong className="text-emerald-600 font-mono">₹700/day</strong>
+                  <p className="text-xs text-slate-400 font-medium mt-0.5">
+                    ड्राइवर: <strong className="text-on-surface font-semibold">विनय डोबरे</strong> · किराया: <strong className="text-emerald-600 font-mono">₹700/दिन</strong>
                   </p>
                 </div>
               </div>
@@ -1018,16 +1018,16 @@ function VehiclesContent() {
               </Badge>
             </div>
 
-            <div className="pt-3 border-t border-outline/10 flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2.5 border-t border-outline/10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Button asChild size="sm" className="h-8 rounded-lg bg-primary text-white font-bold text-xs">
+                <Button asChild size="sm" className="h-7 px-2.5 rounded bg-primary text-white font-bold text-xs">
                   <Link href="/dashboard/daily-logs">
-                    Shift Runs
+                    शिफ्ट रन
                   </Link>
                 </Button>
-                <Button asChild size="sm" variant="outline" className="h-8 rounded-lg font-bold text-xs border-outline/20">
+                <Button asChild size="sm" variant="outline" className="h-7 px-2.5 rounded font-bold text-xs border-outline/20">
                   <Link href="/dashboard/challans">
-                    Challans
+                    चालान
                   </Link>
                 </Button>
               </div>
@@ -1040,9 +1040,9 @@ function VehiclesContent() {
                         size="sm"
                         variant="ghost"
                         onClick={() => openVehicleProfile(dzireVehicle)}
-                        className="h-8 px-2.5 rounded-lg font-bold text-xs text-on-surface-variant hover:text-primary"
+                        className="h-7 px-2 rounded font-bold text-xs text-on-surface-variant hover:text-primary"
                       >
-                        Documents
+                        दस्तावेज़
                       </Button>
                     )}
                     {dzireVehicle && (
@@ -1050,7 +1050,7 @@ function VehiclesContent() {
                         size="sm"
                         variant="ghost"
                         onClick={() => handleEditVehicle(dzireVehicle)}
-                        className="h-8 w-8 p-0 rounded-lg text-on-surface-variant hover:text-primary"
+                        className="h-7 w-7 p-0 rounded text-on-surface-variant hover:text-primary"
                         title="Edit Vehicle"
                       >
                         <Edit className="h-3.5 w-3.5" />
@@ -1063,21 +1063,21 @@ function VehiclesContent() {
           </div>
 
           {/* 2nd Vehicle: Hyundai Aura MP09BH7647 */}
-          <div className="bg-surface rounded-2xl p-4 sm:p-5 border border-outline/10 shadow-sm hover:border-primary/30 transition-all flex flex-col justify-between space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="h-11 w-11 rounded-xl bg-tertiary-container/30 text-tertiary flex items-center justify-center shrink-0">
-                  <Car className="h-6 w-6" />
+          <div className="bg-surface rounded-xl p-4 border border-outline/10 shadow-xs hover:border-primary/30 transition-all flex flex-col justify-between space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
+                  <Car className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-base text-on-surface">Hyundai Aura (CNG)</span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-900 text-white font-mono font-bold text-xs">
+                    <span className="font-black text-sm sm:text-base text-on-surface">Hyundai Aura (CNG)</span>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 text-white font-mono font-bold text-xs">
                       MP09BH7647
                     </span>
                   </div>
-                  <p className="text-xs text-on-surface-variant font-medium mt-1">
-                    Driver: <strong className="text-on-surface">Aaryan Vernekar</strong> · Rent: <strong className="text-emerald-600 font-mono">₹700/day</strong>
+                  <p className="text-xs text-slate-400 font-medium mt-0.5">
+                    ड्राइवर: <strong className="text-on-surface font-semibold">आर्यन वर्नेकर</strong> · किराया: <strong className="text-emerald-600 font-mono">₹700/दिन</strong>
                   </p>
                 </div>
               </div>
@@ -1086,16 +1086,16 @@ function VehiclesContent() {
               </Badge>
             </div>
 
-            <div className="pt-3 border-t border-outline/10 flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2.5 border-t border-outline/10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Button asChild size="sm" className="h-8 rounded-lg bg-primary text-white font-bold text-xs">
+                <Button asChild size="sm" className="h-7 px-2.5 rounded bg-primary text-white font-bold text-xs">
                   <Link href="/dashboard/daily-logs">
-                    Shift Runs
+                    शिफ्ट रन
                   </Link>
                 </Button>
-                <Button asChild size="sm" variant="outline" className="h-8 rounded-lg font-bold text-xs border-outline/20">
+                <Button asChild size="sm" variant="outline" className="h-7 px-2.5 rounded font-bold text-xs border-outline/20">
                   <Link href="/dashboard/challans">
-                    Challans
+                    चालान
                   </Link>
                 </Button>
               </div>
@@ -1108,9 +1108,9 @@ function VehiclesContent() {
                         size="sm"
                         variant="ghost"
                         onClick={() => openVehicleProfile(auraVehicle)}
-                        className="h-8 px-2.5 rounded-lg font-bold text-xs text-on-surface-variant hover:text-primary"
+                        className="h-7 px-2 rounded font-bold text-xs text-on-surface-variant hover:text-primary"
                       >
-                        Documents
+                        दस्तावेज़
                       </Button>
                     )}
                     {auraVehicle && (
@@ -1118,7 +1118,7 @@ function VehiclesContent() {
                         size="sm"
                         variant="ghost"
                         onClick={() => handleEditVehicle(auraVehicle)}
-                        className="h-8 w-8 p-0 rounded-lg text-on-surface-variant hover:text-primary"
+                        className="h-7 w-7 p-0 rounded text-on-surface-variant hover:text-primary"
                         title="Edit Vehicle"
                       >
                         <Edit className="h-3.5 w-3.5" />
@@ -1134,10 +1134,10 @@ function VehiclesContent() {
 
       {/* 3. All Registered Vehicles Table (Fits 100% width, No Cut-Off) */}
       <div className="bg-surface rounded-2xl border border-outline/10 shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-outline/10 flex items-center justify-between">
+        <div className="p-3.5 sm:p-4 border-b border-outline/10 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-on-surface">Fleet Register ({vehicles.length})</h2>
-            <p className="text-xs text-on-surface-variant font-medium">All registered vehicles & verification status</p>
+            <h2 className="text-sm sm:text-base font-bold text-on-surface">Fleet Register ({vehicles.length})</h2>
+            <p className="text-[11px] text-slate-400 font-medium">समस्त रजिस्टर्ड वाहन व स्थिति</p>
           </div>
         </div>
 

@@ -10,7 +10,7 @@ import {
   User, RefreshCw, Search, X, Check,
   Heart, UserCheck, Sparkles, Users, Home, Building, FolderArchive,
   Image as ImageIcon, Trash2, Edit3, Copy, ZoomIn, Camera,
-  ArrowLeft
+  ArrowLeft, ImagePlus, PlusCircle
 } from 'lucide-react'
 import {
   Dialog,
@@ -486,7 +486,7 @@ export default function FamilyDocumentsPage() {
                   </div>
 
                   {/* Photo Preview Thumbnail (if uploaded) */}
-                  {hasPhoto && (
+                  {hasPhoto ? (
                     <div 
                       onClick={() => setViewingPhotoDoc(doc)}
                       className="mt-2.5 relative h-24 w-full rounded border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-950/5 dark:bg-slate-950/30 cursor-pointer group/photo"
@@ -499,6 +499,19 @@ export default function FamilyDocumentsPage() {
                       <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
                         <ZoomIn className="w-3.5 h-3.5" /> देखें
                       </div>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => openEditDoc(doc)}
+                      className="mt-2.5 h-16 w-full rounded-md border border-dashed border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 hover:bg-blue-50/80 dark:hover:bg-blue-950/40 cursor-pointer transition-all flex items-center justify-center gap-2 group/upload"
+                      title="दस्तावेज फोटो अपलोड करें"
+                    >
+                      <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover/upload:scale-110 transition-transform">
+                        <ImagePlus className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                        + फोटो अपलोड करें
+                      </span>
                     </div>
                   )}
 
@@ -538,9 +551,10 @@ export default function FamilyDocumentsPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => openEditDoc(doc)}
-                        className="h-7 px-2 text-xs font-bold border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 cursor-pointer"
+                        className="h-7 px-2.5 text-xs font-bold border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 cursor-pointer gap-1 shadow-2xs"
                       >
-                        <Upload className="w-3 h-3 mr-1" /> फोटो
+                        <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>+ फोटो</span>
                       </Button>
                     )}
                   </div>
@@ -768,11 +782,13 @@ export default function FamilyDocumentsPage() {
                 ) : (
                   <div 
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded-md p-6 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-slate-850/50"
+                    className="border-2 border-dashed border-blue-200 dark:border-blue-800/80 hover:border-blue-500 rounded-md p-6 text-center cursor-pointer transition-colors bg-blue-50/30 dark:bg-blue-950/20"
                   >
-                    <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
+                    <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-2 shadow-2xs">
+                      <ImagePlus className="w-5 h-5" />
+                    </div>
                     <span className="text-xs font-bold text-blue-600 block">
-                      फोटो चुनें या कैमरे से खींचें
+                      + फोटो चुनें या कैमरे से खींचें
                     </span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">
                       JPG, PNG, PDF (8MB)

@@ -78,6 +78,7 @@ export interface DailyLog {
     puncture: number;
     maintenance: number;
     toll: number;
+    driverPass?: number;
     other: number;
     otherNote?: string;
     total: number;

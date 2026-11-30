@@ -331,6 +331,7 @@ export default function DriverPage() {
     puncture: '',
     maintenance: '',
     toll: '',
+    driverPass: '',
     other: '',
     otherNote: '',
     screenshotRapido: '',
@@ -599,6 +600,7 @@ export default function DriverPage() {
       puncture: '',
       maintenance: '',
       toll: '',
+      driverPass: '',
       other: '',
       otherNote: '',
       screenshotRapido: '',
@@ -666,6 +668,7 @@ export default function DriverPage() {
           puncture: Number(dailyShiftForm.puncture) || 0,
           maintenance: Number(dailyShiftForm.maintenance) || 0,
           toll: Number(dailyShiftForm.toll) || 0,
+          driverPass: Number(dailyShiftForm.driverPass) || 0,
           other: Number(dailyShiftForm.other) || 0,
           otherNote: dailyShiftForm.otherNote
         },
@@ -3250,7 +3253,7 @@ export default function DriverPage() {
           {(() => {
             const liveKm = Math.max(0, (Number(dailyShiftForm.endKm) || 0) - (Number(dailyShiftForm.startKm) || 0));
             const liveGross = (Number(dailyShiftForm.rapido) || 0) + (Number(dailyShiftForm.ola) || 0) + (Number(dailyShiftForm.uber) || 0) + (Number(dailyShiftForm.offline) || 0);
-            const liveExp = (Number(dailyShiftForm.cng) || 0) + (Number(dailyShiftForm.puncture) || 0) + (Number(dailyShiftForm.maintenance) || 0) + (Number(dailyShiftForm.toll) || 0) + (Number(dailyShiftForm.other) || 0);
+            const liveExp = (Number(dailyShiftForm.cng) || 0) + (Number(dailyShiftForm.puncture) || 0) + (Number(dailyShiftForm.maintenance) || 0) + (Number(dailyShiftForm.toll) || 0) + (Number(dailyShiftForm.driverPass) || 0) + (Number(dailyShiftForm.other) || 0);
             const liveNet = liveGross - liveExp;
             const liveTarget = Number(driverData?.profile?.profile?.dailyTarget || driverData?.profile?.dailyTarget || 2500);
             const liveMet = liveGross >= liveTarget;
@@ -3446,7 +3449,7 @@ export default function DriverPage() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
                       <div className="flex flex-col">
                         <div className="h-6 flex items-center mb-1">
                           <Label className="text-xs font-bold text-slate-800 truncate">⛽ CNG / गैस (₹)</Label>
@@ -3503,6 +3506,21 @@ export default function DriverPage() {
                           placeholder="0"
                           value={dailyShiftForm.toll}
                           onChange={(e) => setDailyShiftForm({ ...dailyShiftForm, toll: e.target.value === '' ? '' : String(Math.max(0, Number(e.target.value) || 0)) })}
+                          className="h-10 rounded-lg bg-white border border-rose-200/90 focus:border-rose-500 font-bold text-slate-900 placeholder:text-slate-400 text-sm px-3 shadow-xs"
+                        />
+                      </div>
+
+                      <div className="flex flex-col col-span-2 sm:col-span-1">
+                        <div className="h-6 flex items-center mb-1">
+                          <Label className="text-xs font-bold text-slate-800 truncate">🎫 ड्राइवर पास (₹)</Label>
+                        </div>
+                        <Input
+                          type="number"
+                          min="0"
+                          onKeyDown={(e) => { if (e.key === '-' || e.key === 'Subtract') e.preventDefault(); }}
+                          placeholder="0"
+                          value={dailyShiftForm.driverPass}
+                          onChange={(e) => setDailyShiftForm({ ...dailyShiftForm, driverPass: e.target.value === '' ? '' : String(Math.max(0, Number(e.target.value) || 0)) })}
                           className="h-10 rounded-lg bg-white border border-rose-200/90 focus:border-rose-500 font-bold text-slate-900 placeholder:text-slate-400 text-sm px-3 shadow-xs"
                         />
                       </div>
