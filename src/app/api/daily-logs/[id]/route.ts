@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { ObjectId } from 'mongodb'
 import { safeObjectId } from '@/lib/db-utils'
+import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET(
   request: NextRequest,
@@ -60,9 +61,39 @@ export async function DELETE(
     const client = await clientPromise
     const db = client.db('smarttracker')
 
+    const existing = await db.collection('daily_logs').findOne({
+      $or: [{ _id: safeObjectId(id) as any }, { _id: id as any }]
+    })
+
     await db.collection('daily_logs').deleteOne({
       $or: [{ _id: safeObjectId(id) as any }, { _id: id as any }]
     })
+
+    if (existing?.date) {
+      const dateStr = String(existing.date).slice(0, 10)
+      const utcMidnight = new Date(`${dateStr}T00:00:00.000Z`)
+      const istStart = new Date(`${dateStr}T00:00:00+05:30`)
+      const istEnd = new Date(istStart.getTime() + 86400000)
+      const dIdObj = existing.driverId ? safeObjectId(existing.driverId) : null
+
+      await Promise.all([
+        db.collection('collections').deleteMany({
+          date: dateStr,
+          ...(existing.driverId ? { riderId: { $in: [existing.driverId, ...(dIdObj ? [dIdObj] : [])] } } : {})
+        }),
+        db.collection('earnings').deleteMany({
+          ...(existing.driverId ? { driverId: { $in: [existing.driverId, ...(dIdObj ? [dIdObj] : [])] } } : {}),
+          $or: [
+            { dateStr },
+            { date: dateStr },
+            { date: utcMidnight },
+            { date: { $gte: istStart, $lt: istEnd } }
+          ]
+        })
+      ])
+    }
+
+    await SyncPulse.bump()
 
     return NextResponse.json({ message: 'Daily log deleted successfully' })
   } catch (error) {

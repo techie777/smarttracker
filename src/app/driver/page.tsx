@@ -47,12 +47,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
-const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
+const LedgerRow = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
     const initialAmount = day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : '');
     const [amount, setAmount] = useState(initialAmount);
     const [file, setFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isEditing, setIsEditing] = useState(false);
 
    useEffect(() => {
       setAmount(day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : ''));
@@ -97,49 +96,58 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
    if (day.isFuture) {
       return (
          <tr className="opacity-50">
-           <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-400 text-xs sm:text-sm">{formatDateDDMMYYYY(day.date)}</td>
-           <td className="px-3 sm:px-6 py-3.5 text-xs text-slate-400 italic">आगामी (Pending)</td>
-           <td className="px-3 sm:px-6 py-3.5 text-center text-slate-400 text-xs">-</td>
-           <td className="px-3 sm:px-6 py-3.5 text-right"><span className="text-[10px] font-extrabold text-slate-400 uppercase">Upcoming</span></td>
+           <td className="px-4 py-3 font-bold text-slate-400 text-xs sm:text-sm">{formatDateDDMMYYYY(day.date)}</td>
+           <td className="px-4 py-3 text-xs text-slate-400 italic">आगामी (Pending)</td>
+           <td className="px-4 py-3 text-center text-slate-400 text-xs">-</td>
+           <td className="px-4 py-3 text-right"><span className="text-[10px] font-extrabold text-slate-400 uppercase">Upcoming</span></td>
          </tr>
       )
    }
 
-   if ((day.dayEarned > 0 || day.paid > 0) && !isEditing) {
+   if (day.dayEarned > 0 || day.paid > 0 || day.isOffDuty) {
       const displayAmount = day.dayEarned > 0 ? day.dayEarned : day.paid;
       return (
          <tr className="hover:bg-slate-50/80 transition-colors group">
-            <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
+            <td className="px-4 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
                 {formatDateDDMMYYYY(day.date)}
                 {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
             </td>
-            <td className="px-3 sm:px-6 py-3.5 whitespace-nowrap">
+            <td className="px-4 py-3.5 whitespace-nowrap">
                 {renderTargetBadge()}
             </td>
-            <td className="px-3 sm:px-6 py-3.5 text-center">
-                <div className="flex items-center justify-center gap-2">
-                    <Badge className="border border-emerald-200 font-extrabold bg-emerald-50 text-emerald-800 text-xs sm:text-sm px-3 py-1 shadow-2xs">
-                        ₹{Number(displayAmount).toLocaleString('en-IN')}
+            <td className="px-4 py-3.5 text-center">
+                <div className="flex items-center justify-center gap-1.5">
+                    <Badge className={cn(
+                        "border font-extrabold text-xs sm:text-sm px-2.5 py-1 shadow-2xs",
+                        day.isOffDuty ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    )}>
+                        {day.isOffDuty ? 'छुट्टी (₹0)' : `₹${Number(displayAmount).toLocaleString('en-IN')}`}
                     </Badge>
                     <Button 
                         size="sm" 
                         variant="outline" 
-                        onClick={() => {
-                            setAmount(displayAmount.toString());
-                            setIsEditing(true);
-                        }}
+                        onClick={() => onOpenEdit(day)}
                         className="h-8 px-2.5 rounded-lg border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold transition-all shadow-2xs gap-1 cursor-pointer shrink-0"
-                        title="कैब वेंडर कभी भी कमाई बदल सकते हैं (Edit anytime)"
+                        title="डायलॉग में कमाई बदलें या रीसेट करें"
                     >
                         <Pencil className="h-3.5 w-3.5 text-indigo-600" />
                         <span>बदलें (Edit)</span>
                     </Button>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => onOpenDelete(day)}
+                        className="h-8 w-8 rounded-lg border-rose-200 text-rose-600 bg-rose-50 hover:bg-rose-100 transition-all shadow-2xs cursor-pointer shrink-0"
+                        title="इस दिन का डेटा डिलीट करें"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                 </div>
             </td>
-            <td className="px-3 sm:px-6 py-3.5 text-right">
+            <td className="px-4 py-3.5 text-right">
                 <div className="flex items-center justify-end gap-1.5 text-emerald-600">
                     <CheckCircle className="h-4 w-4 shrink-0" />
-                    <span className="text-xs font-extrabold uppercase">दर्ज (Saved)</span>
+                    <span className="text-xs font-extrabold uppercase">दर्ज</span>
                 </div>
             </td>
          </tr>
@@ -148,15 +156,15 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
 
    return (
       <tr className="hover:bg-slate-50/80 transition-colors group">
-         <td className="px-3 sm:px-6 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
+         <td className="px-4 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
              {formatDateDDMMYYYY(day.date)}
              {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
              {!day.isToday && day.dayEarned === 0 && <Badge className="ml-1.5 bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
          </td>
-         <td className="px-3 sm:px-6 py-3.5 whitespace-nowrap">
+         <td className="px-4 py-3.5 whitespace-nowrap">
              {renderTargetBadge()}
          </td>
-         <td className="px-3 sm:px-6 py-3.5">
+         <td className="px-4 py-3.5">
              <div className="flex items-center justify-center gap-1.5">
                  <div className="relative">
                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">₹</span>
@@ -175,7 +183,7 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
                  </label>
              </div>
          </td>
-         <td className="px-3 sm:px-6 py-3.5 text-right">
+         <td className="px-4 py-3.5 text-right">
              <div className="flex justify-end gap-1.5">
                  <Button 
                     size="sm"
@@ -186,7 +194,6 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
                         setIsSubmitting(true);
                         try {
                            await onPay(day.date, amount, file);
-                           setIsEditing(false);
                         } finally {
                            setIsSubmitting(false);
                         }
@@ -198,36 +205,144 @@ const LedgerRow = ({ day, dailyRent, onPay, formatCurrency }: any) => {
                     {isSubmitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
                     <span>Save</span>
                  </Button>
-
-                 {isEditing && (
-                    <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        onClick={() => {
-                            setAmount(day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : ''));
-                            setIsEditing(false);
-                        }}
-                        className="h-9 w-9 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition-all shadow-xs cursor-pointer"
-                        title="रद्द करें (Cancel)"
-                    >
-                        <X className="h-4 w-4" />
-                    </Button>
-                 )}
-                 
-                 {!isEditing && (
-                    <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        onClick={() => { setAmount(''); setFile(null); }}
-                        className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-all shadow-xs cursor-pointer"
-                        title="खाली करें (Clear)"
-                    >
-                        <X className="h-4 w-4" />
-                    </Button>
-                 )}
+                 <Button 
+                    size="icon" 
+                    variant="ghost" 
+                    onClick={() => { setAmount(''); setFile(null); }}
+                    className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-all shadow-xs cursor-pointer"
+                    title="खाली करें (Clear)"
+                 >
+                    <X className="h-4 w-4" />
+                 </Button>
              </div>
          </td>
       </tr>
+   )
+}
+
+const LedgerRowMobile = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
+    const initialAmount = day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : '');
+    const [amount, setAmount] = useState(initialAmount);
+    const [file, setFile] = useState<File | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+   useEffect(() => {
+      setAmount(day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : ''));
+   }, [day.dayEarned, day.paid]);
+
+   if (day.isFuture) {
+      return (
+         <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 opacity-50">
+           <span className="text-xs font-bold text-slate-400">{formatDateDDMMYYYY(day.date)}</span>
+           <span className="text-[11px] font-medium text-slate-400 italic">आगामी (Pending)</span>
+         </div>
+      )
+   }
+
+   if (day.dayEarned > 0 || day.paid > 0 || day.isOffDuty) {
+      const displayAmount = day.dayEarned > 0 ? day.dayEarned : day.paid;
+      return (
+         <div className="p-3.5 space-y-2 hover:bg-slate-50/70 transition-colors">
+            <div className="flex items-center justify-between gap-2">
+               <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-extrabold text-slate-900 text-xs">{formatDateDDMMYYYY(day.date)}</span>
+                  {day.isToday && <Badge className="bg-primary text-white border-0 text-[9px] px-1.5 py-0">TODAY</Badge>}
+               </div>
+               <div className="flex items-center gap-1.5 shrink-0">
+                  <Badge className={cn(
+                      "border font-black text-xs px-2 py-0.5 shadow-2xs",
+                      day.isOffDuty ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  )}>
+                      {day.isOffDuty ? 'छुट्टी' : `₹${Number(displayAmount).toLocaleString('en-IN')}`}
+                  </Badge>
+                  <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onOpenEdit(day)}
+                      className="h-7 px-2 rounded-md border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-bold gap-1 cursor-pointer"
+                  >
+                      <Pencil className="h-3 w-3" />
+                      <span>Edit</span>
+                  </Button>
+                  <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => onOpenDelete(day)}
+                      className="h-7 w-7 rounded-md border-rose-200 text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                      title="डेटा हटाएं"
+                  >
+                      <Trash2 className="h-3 w-3" />
+                  </Button>
+               </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+               {day.isOffDuty ? (
+                  <span className="font-bold text-amber-700">🏖️ वर्क ऑफ (Off Duty)</span>
+               ) : day.isTargetMet ? (
+                  <span className="font-bold text-emerald-700 flex items-center gap-1">
+                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                     लक्ष्य पूरा (+₹{day.targetDifference.toLocaleString('en-IN')})
+                  </span>
+               ) : (
+                  <span className="font-bold text-rose-600">
+                     लक्ष्य अंतर: -₹{Math.abs(day.targetDifference).toLocaleString('en-IN')} ({day.dayEarned.toLocaleString('en-IN')}/₹2,000)
+                  </span>
+               )}
+               <span className="font-extrabold text-emerald-600 flex items-center gap-1 shrink-0">
+                  <CheckCircle className="h-3 w-3" /> दर्ज
+               </span>
+            </div>
+         </div>
+      )
+   }
+
+   return (
+      <div className="p-3.5 space-y-2 hover:bg-slate-50/70 transition-colors">
+         <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+               <span className="font-extrabold text-slate-900 text-xs">{formatDateDDMMYYYY(day.date)}</span>
+               {day.isToday && <Badge className="bg-primary text-white border-0 text-[9px] px-1.5 py-0">TODAY</Badge>}
+               {!day.isToday && <Badge className="bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+            </div>
+            <span className="text-[11px] font-bold text-rose-600">काम दर्ज नहीं (0/₹2,000)</span>
+         </div>
+         <div className="flex items-center gap-1.5 w-full">
+            <div className="relative flex-1 min-w-0">
+               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">₹</span>
+               <Input 
+                   type="number" 
+                   value={amount} 
+                   placeholder="कमाई दर्ज करें (उदा: 2000)"
+                   onChange={(e) => setAmount(e.target.value)} 
+                   className="w-full h-9 pl-6 pr-2 font-extrabold text-slate-900 placeholder:text-slate-400 bg-white rounded-lg shadow-xs border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-xs" 
+               />
+            </div>
+            <label className="cursor-pointer h-9 w-9 shrink-0 rounded-lg bg-slate-100 flex items-center justify-center hover:bg-primary hover:text-white transition-all shadow-xs text-slate-500 relative border border-slate-200" title="Upload screenshot (Optional)">
+                <Upload className="h-4 w-4" />
+                {file && <span className="absolute -top-1 -right-1 h-3 w-3 bg-emerald-500 rounded-full border-2 border-white" />}
+                <input type="file" className="hidden" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </label>
+            <Button 
+               size="sm"
+               variant="default"
+               onClick={async () => {
+                   const numericAmount = Number(amount);
+                   if (isSubmitting || isNaN(numericAmount) || numericAmount < 0) return;
+                   setIsSubmitting(true);
+                   try {
+                      await onPay(day.date, amount, file);
+                   } finally {
+                      setIsSubmitting(false);
+                   }
+               }} 
+               disabled={isSubmitting || amount === '' || isNaN(Number(amount))}
+               className="h-9 px-3 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-bold transition-all shadow-xs disabled:opacity-40 text-xs gap-1 cursor-pointer shrink-0"
+            >
+               {isSubmitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+               <span>Save</span>
+            </Button>
+         </div>
+      </div>
    )
 }
 
@@ -468,6 +583,14 @@ export default function DriverPage() {
   const [paymentData, setPaymentData] = useState({ method: '', otherName: '', screenshot: null as File | null, status: 'paid' as 'paid' | 'unpaid', amount: '' })
   const [formData, setFormData] = useState({ uber: '', ola: '', rapido: '', other: '', expense: '', expenseNote: '' })
   const [editDate, setEditDate] = useState<Date | null>(null)
+  // Monthly Ledger Edit / Delete Popup States
+  const [ledgerEditDay, setLedgerEditDay] = useState<any | null>(null)
+  const [ledgerEditAmount, setLedgerEditAmount] = useState('')
+  const [ledgerEditFile, setLedgerEditFile] = useState<File | null>(null)
+  const [confirmDeleteDay, setConfirmDeleteDay] = useState(false)
+  const [isDeletingDay, setIsDeletingDay] = useState(false)
+  const [isSavingLedgerEdit, setIsSavingLedgerEdit] = useState(false)
+  const [confirmShiftDelete, setConfirmShiftDelete] = useState(false)
 
   // Font scale (default 110%)
   const [fontScale, setFontScale] = useState<number>(110)
@@ -821,6 +944,7 @@ export default function DriverPage() {
         offDutyReason: 'निजी अवकाश (Personal Leave)'
       })
     }
+    setConfirmShiftDelete(false)
     setShowSyncLog(true)
   }
 
@@ -1030,6 +1154,67 @@ export default function DriverPage() {
         }
     } catch (e) { 
         console.error("Local sync active", e);
+    }
+  }
+
+  const openLedgerEditModal = (day: any, openInDeleteMode: boolean = false) => {
+    const existingAmt = day.dayEarned > 0 ? day.dayEarned : (day.paid > 0 ? day.paid : 0)
+    setLedgerEditDay(day)
+    setLedgerEditAmount(existingAmt > 0 ? String(existingAmt) : '')
+    setLedgerEditFile(null)
+    setConfirmDeleteDay(openInDeleteMode)
+  }
+
+  const handleDeleteDayEntry = async (dateInput: Date | string) => {
+    const dateStr = typeof dateInput === 'string'
+      ? dateInput.slice(0, 10)
+      : format(dateInput, 'yyyy-MM-dd')
+
+    setIsDeletingDay(true)
+    try {
+      const res = await fetch(`/api/driver/daily-payment?date=${encodeURIComponent(dateStr)}`, {
+        method: 'DELETE'
+      })
+
+      // Purge any matching local mock entries
+      if (typeof window !== 'undefined') {
+        try {
+          const mockE = getMockRecords('earnings').filter((e: any) => {
+            const dStr = e.dateStr || (e.date ? format(new Date(e.date), 'yyyy-MM-dd') : '')
+            return dStr !== dateStr
+          })
+          localStorage.setItem('mock_earnings', JSON.stringify(mockE))
+
+          const mockC = getMockRecords('collections').filter((c: any) => c.date !== dateStr)
+          localStorage.setItem('mock_collections', JSON.stringify(mockC))
+        } catch {}
+      }
+
+      if (res.ok) {
+        setDriverData((prev: any) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            dailyLogs: (prev.dailyLogs || []).filter((l: any) => !(l.date && l.date.startsWith(dateStr))),
+            earnings: (prev.earnings || []).filter((e: any) => {
+              const dStr = e.dateStr || (e.date ? format(new Date(e.date), 'yyyy-MM-dd') : '')
+              return dStr !== dateStr
+            }),
+            collections: (prev.collections || []).filter((c: any) => c.date !== dateStr)
+          }
+        })
+        setLedgerEditDay(null)
+        setConfirmDeleteDay(false)
+        setConfirmShiftDelete(false)
+        setShowSyncLog(false)
+        await fetchDriverData()
+      } else {
+        console.error('Failed to delete daily entry')
+      }
+    } catch (e) {
+      console.error('Error deleting daily entry:', e)
+    } finally {
+      setIsDeletingDay(false)
     }
   }
 
@@ -1458,21 +1643,6 @@ export default function DriverPage() {
               </select>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button 
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    localStorage.removeItem('mock_earnings');
-                    localStorage.removeItem('mock_collections');
-                  }
-                  setDriverData((prev: any) => prev ? ({ ...prev, earnings: [] }) : prev);
-                }} 
-                size="sm" 
-                variant="outline"
-                className="h-8 rounded-lg border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-bold transition-all shadow-xs text-xs cursor-pointer gap-1 px-2.5"
-                title="सभी रिकॉर्ड खाली करें"
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-amber-700" /> <span>रीसेट</span>
-              </Button>
               <Button onClick={exportLedgerToPDF} size="sm" className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition-all shadow-xs text-xs cursor-pointer gap-1.5 px-3">
                 <Download className="h-3.5 w-3.5" /> <span>Export PDF</span>
               </Button>
@@ -1611,24 +1781,38 @@ export default function DriverPage() {
           </div>
         </div>
 
-        <div className="p-0 overflow-x-auto">
+        {/* Responsive Mobile Card List (Zero Horizontal Scroll) */}
+        <div className="sm:hidden divide-y divide-slate-100">
+          {[...ledgerData].sort((a, b) => a.date.getTime() - b.date.getTime()).map((day, i) => (
+            <LedgerRowMobile
+              key={i}
+              day={day}
+              onPay={handleInlinePayment}
+              onOpenEdit={(d: any) => openLedgerEditModal(d, false)}
+              onOpenDelete={(d: any) => openLedgerEditModal(d, true)}
+            />
+          ))}
+        </div>
+
+        {/* Desktop Table View (sm and above) */}
+        <div className="hidden sm:block p-0 overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">Date (तारीख)</th>
-                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">लक्ष्य vs कमाई (Target ₹2,000)</th>
-                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-center">दैनिक कमाई (Daily Earning)</th>
-                <th className="px-3 sm:px-6 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-right">Status (स्थिति)</th>
+                <th className="px-4 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">Date (तारीख)</th>
+                <th className="px-4 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider">लक्ष्य vs कमाई (Target ₹2,000)</th>
+                <th className="px-4 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-center">दैनिक कमाई (Daily Earning)</th>
+                <th className="px-4 py-3.5 text-[11px] font-black uppercase text-slate-500 tracking-wider text-right">Status (स्थिति)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {ledgerData.sort((a, b) => a.date.getTime() - b.date.getTime()).map((day, i) => (
+              {[...ledgerData].sort((a, b) => a.date.getTime() - b.date.getTime()).map((day, i) => (
                 <LedgerRow 
                   key={i} 
                   day={day} 
-                  dailyRent={dailyRent} 
-                  onPay={handleInlinePayment} 
-                  formatCurrency={formatCurrency} 
+                  onPay={handleInlinePayment}
+                  onOpenEdit={(d: any) => openLedgerEditModal(d, false)}
+                  onOpenDelete={(d: any) => openLedgerEditModal(d, true)}
                 />
               ))}
             </tbody>
@@ -1640,68 +1824,81 @@ export default function DriverPage() {
 
   const getStandardGreeting = () => {
     const hour = currentTime.getHours()
-    if (hour < 12) return "Good Morning!"
-    if (hour < 17) return "Good Afternoon!"
-    return "Good Evening!"
+    if (hour < 12) return "Good Morning"
+    if (hour < 17) return "Good Afternoon"
+    return "Good Evening"
   }
+
+  const fullVendorName = (session?.user?.name || driverData?.profile?.name || 'Vinay Dobre').trim()
+  const vendorFirstName = fullVendorName.split(/\s+/)[0] || 'Vinay'
 
   const overviewCard = (
     <div className="space-y-5">
-      {/* 1. Welcome & Greeting Banner with Emojis & Live Digital Watch */}
-      <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-primary text-white rounded-md p-5 sm:p-6 shadow-md shadow-primary/20 relative overflow-hidden">
+      {/* 1. Clean Hero Card with Greeting + Top-Right 12h Digital Watch */}
+      <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-primary text-white rounded-xl p-4 sm:p-5 shadow-md shadow-primary/20 relative overflow-hidden">
         <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1 flex-1 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded text-white">
-                  👋 {getStandardGreeting()} {session?.user?.name || 'Vinay Dobre'}!
-                </span>
-                <span className="text-xs text-white/80 font-medium">
-                  • {format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})
-                </span>
-              </div>
+        <div className="relative z-10 space-y-2.5">
+          {/* Top Greeting Row: First Name Only + Live 12h Watch at Top Right */}
+          <div className="flex items-center justify-between gap-2 flex-nowrap">
+            <span className="text-xs font-extrabold tracking-wide bg-white/20 px-2.5 py-1 rounded-md text-white truncate min-w-0">
+              👋 {getStandardGreeting()}, {vendorFirstName}
+            </span>
 
-              {/* Compact Live Digital Watch (HH:MM) */}
-              <div
-                className="inline-flex items-center gap-1.5 bg-slate-950/35 backdrop-blur-xs border border-white/25 px-2.5 py-1 rounded-md shadow-inner shrink-0"
-                title="लाइव समय (Live Watch)"
+            {/* Compact 12-Hour Live Digital Watch (hh:mm AM/PM) */}
+            <div
+              className="inline-flex items-center gap-1.5 bg-slate-950/40 backdrop-blur-xs border border-white/25 px-2.5 py-1 rounded-md shadow-inner shrink-0"
+              title="लाइव समय (Live 12h Watch)"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <span
+                suppressHydrationWarning
+                className="font-mono tabular-nums text-[11px] sm:text-xs font-black tracking-wider text-white leading-none select-none whitespace-nowrap"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <span
-                  suppressHydrationWarning
-                  className="font-mono tabular-nums text-xs sm:text-sm font-black tracking-[0.16em] text-white leading-none select-none"
-                >
-                  {format(currentTime, 'HH')}
-                  <span className="text-amber-300 animate-pulse">:</span>
-                  {format(currentTime, 'mm')}
-                </span>
-              </div>
+                {format(currentTime, 'hh')}
+                <span className="text-amber-300 animate-pulse">:</span>
+                {format(currentTime, 'mm')}{' '}
+                <span className="text-[10px] font-bold text-indigo-200">{format(currentTime, 'a')}</span>
+              </span>
             </div>
-
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है! 🚀` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
-            </h2>
-            <p className="text-xs text-white/80 font-medium">
-              गाड़ी: <strong className="text-white font-extrabold">{driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</strong> ({driverData?.vehicle?.make || 'Maruti'} {driverData?.vehicle?.model || 'Swift Dzire'})
-            </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {/* Date + Status */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/85 font-medium">
+            <span>{format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})</span>
             {viewLog && (
-              <Badge className="border-0 text-xs font-extrabold px-2.5 py-1 rounded-md shadow-xs bg-emerald-400 text-emerald-950">
-                🟢 {isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज ✓
-              </Badge>
+              <span className="inline-flex items-center gap-1 bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 px-2 py-0.5 rounded font-bold text-[10px]">
+                ✓ शिफ्ट दर्ज है
+              </span>
             )}
+          </div>
 
-            {/* Compact Shift Modal Button for Navigated Date */}
+          {/* Main Heading + Vehicle & Compact Single Action Button */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+            <div className="space-y-0.5 min-w-0">
+              <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-snug">
+                {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है ✓` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
+              </h2>
+              <p className="text-xs text-white/80 font-medium truncate">
+                गाड़ी: <strong className="text-white font-extrabold">{driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</strong> ({driverData?.vehicle?.make || 'Maruti'} {driverData?.vehicle?.model || 'Swift Dzire'})
+              </p>
+            </div>
+
             <Button
               onClick={() => openDailyShiftModal(viewDateStr)}
               size="sm"
-              className="h-7 rounded-md bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-[11px] gap-1 px-2.5 shadow-sm cursor-pointer active:scale-95 transition-all"
+              className="h-8 rounded-lg bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all self-start sm:self-auto shrink-0"
             >
-              <Plus className="w-3 h-3 text-primary" />
-              <span>{viewLog ? `${isViewingToday ? "आज" : "इस दिन"} का हिसाब अपडेट करें` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
+              {viewLog ? (
+                <>
+                  <Pencil className="w-3.5 h-3.5 text-primary" />
+                  <span>{isViewingToday ? "आज का हिसाब एडिट करें" : "इस दिन का हिसाब एडिट करें"}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-3.5 h-3.5 text-primary" />
+                  <span>{isViewingToday ? "आज का काम दर्ज करें" : `${formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
+                </>
+              )}
             </Button>
           </div>
         </div>
@@ -2885,12 +3082,22 @@ export default function DriverPage() {
           {/* Quick Action + Trending Hamburger */}
           <div className="flex items-center gap-2">
             <Button
-              onClick={openDailyShiftModal}
+              onClick={() => openDailyShiftModal(todayDateStr)}
               className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-primary/20 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
             >
-              <PlusCircle className="h-4 w-4 shrink-0" />
-              <span className="hidden xs:inline">काम दर्ज करें</span>
-              <span className="xs:hidden">लॉग</span>
+              {todayLog ? (
+                <>
+                  <Pencil className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden xs:inline">आज का हिसाब एडिट करें</span>
+                  <span className="xs:hidden">एडिट</span>
+                </>
+              ) : (
+                <>
+                  <PlusCircle className="h-4 w-4 shrink-0" />
+                  <span className="hidden xs:inline">काम दर्ज करें</span>
+                  <span className="xs:hidden">लॉग</span>
+                </>
+              )}
             </Button>
 
             {/* Trending Hamburger Button */}
@@ -4387,38 +4594,240 @@ export default function DriverPage() {
                     </div>
 
                     {/* Action Buttons Row */}
-                    <div className="flex items-center gap-2 w-full">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setShowSyncLog(false)}
-                        className="w-20 sm:w-24 h-11 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs cursor-pointer shrink-0"
-                      >
-                        रद्द करें
-                      </Button>
-                      <Button
-                        type="submit"
-                        disabled={isSubmitting || (!dailyShiftForm.isOffDuty && (!dailyShiftForm.startKm || !dailyShiftForm.endKm))}
-                        className={cn(
-                          "flex-1 min-w-0 h-11 rounded-lg font-black text-xs sm:text-sm shadow-md cursor-pointer active:scale-98 transition-all disabled:opacity-50 truncate px-2",
-                          dailyShiftForm.isOffDuty
-                            ? "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
-                            : "bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white shadow-primary/25"
-                        )}
-                      >
-                        {isSubmitting 
-                          ? 'सुरक्षित हो रहा है...' 
-                          : dailyShiftForm.isOffDuty 
-                            ? '🏖️ आज की छुट्टी दर्ज करें (Save Holiday / Off Duty)' 
-                            : '+ आज का काम दर्ज करें 🚀'}
-                      </Button>
-                    </div>
+                    {(() => {
+                      const hasExistingForDate = myDailyLogs.some((l: any) => l.date && l.date.startsWith(dailyShiftForm.date));
+                      return (
+                        <div className="space-y-2">
+                          {confirmShiftDelete && hasExistingForDate && (
+                            <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 flex items-center justify-between gap-2 text-xs">
+                              <span className="font-bold text-rose-800">
+                                {formatDateDDMMYYYY(dailyShiftForm.date)} का पूरा डेटा हटाएं? (एडमिन को भी सूचना जाएगी)
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setConfirmShiftDelete(false)}
+                                  className="h-7 px-2 text-[11px] font-bold"
+                                >
+                                  नहीं
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={isDeletingDay}
+                                  onClick={() => handleDeleteDayEntry(dailyShiftForm.date)}
+                                  className="h-7 px-2.5 text-[11px] font-bold bg-rose-600 hover:bg-rose-700 text-white"
+                                >
+                                  {isDeletingDay ? 'हट रहा है...' : 'हाँ, डिलीट करें'}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-2 w-full">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => setShowSyncLog(false)}
+                              className="w-18 sm:w-22 h-11 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs cursor-pointer shrink-0"
+                            >
+                              रद्द करें
+                            </Button>
+                            {hasExistingForDate && !confirmShiftDelete && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setConfirmShiftDelete(true)}
+                                className="h-11 px-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-xs gap-1 cursor-pointer shrink-0"
+                                title="इस दिन की एंट्री हटाएं (Reset Day)"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                                <span className="hidden xs:inline">हटाएं</span>
+                              </Button>
+                            )}
+                            <Button
+                              type="submit"
+                              disabled={isSubmitting || (!dailyShiftForm.isOffDuty && (!dailyShiftForm.startKm || !dailyShiftForm.endKm))}
+                              className={cn(
+                                "flex-1 min-w-0 h-11 rounded-lg font-black text-xs sm:text-sm shadow-md cursor-pointer active:scale-98 transition-all disabled:opacity-50 truncate px-2",
+                                dailyShiftForm.isOffDuty
+                                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20"
+                                  : "bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white shadow-primary/25"
+                              )}
+                            >
+                              {isSubmitting 
+                                ? 'सुरक्षित हो रहा है...' 
+                                : dailyShiftForm.isOffDuty 
+                                  ? '🏖️ छुट्टी सेव करें' 
+                                  : (hasExistingForDate ? '✓ हिसाब अपडेट करें (Save Changes)' : '+ आज का काम दर्ज करें 🚀')}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </form>
             );
           })()}
         </div>
+      )}
+
+      {/* Monthly Ledger Edit / Delete Popup Dialog */}
+      {ledgerEditDay && (
+        <Dialog
+          open={Boolean(ledgerEditDay)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setLedgerEditDay(null)
+              setConfirmDeleteDay(false)
+              setLedgerEditFile(null)
+            }
+          }}
+        >
+          <DialogContent className="rounded-2xl max-w-md p-5 sm:p-6 bg-white border border-slate-200">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <span>{confirmDeleteDay ? '🗑️' : '✏️'}</span>
+                <span>{confirmDeleteDay ? 'दिन का डेटा हटाएं / रीसेट करें' : 'दैनिक कमाई एडिट करें'}</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs font-semibold text-slate-500 flex items-center gap-2 pt-0.5">
+                <span className="bg-slate-100 text-slate-800 px-2 py-0.5 rounded font-bold">
+                  तारीख़: {formatDateDDMMYYYY(ledgerEditDay.date)}
+                </span>
+                {ledgerEditDay.isToday && (
+                  <Badge className="bg-primary text-white border-0 text-[10px] px-1.5 py-0">TODAY</Badge>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 mt-2">
+              {!confirmDeleteDay ? (
+                <>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600">वर्तमान दर्ज कमाई:</span>
+                    <span className="font-black text-emerald-700 text-sm">
+                      {ledgerEditDay.isOffDuty ? 'छुट्टी (₹0)' : `₹${Number(ledgerEditDay.dayEarned || ledgerEditDay.paid || 0).toLocaleString('en-IN')}`}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-extrabold text-slate-700">नई दैनिक कमाई राशि (₹)</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-500">₹</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        value={ledgerEditAmount}
+                        onChange={(e) => setLedgerEditAmount(e.target.value)}
+                        placeholder="उदा: 2000"
+                        className="h-11 pl-7 pr-3 font-black text-base text-slate-900 bg-white border border-slate-300 rounded-xl focus:border-primary"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-600">रसीद / पेमेंट स्क्रीनशॉट (वैकल्पिक)</Label>
+                    <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-semibold text-slate-600">
+                      <span className="flex items-center gap-2 truncate">
+                        <Upload className="h-4 w-4 text-primary shrink-0" />
+                        <span className="truncate">{ledgerEditFile ? ledgerEditFile.name : 'नई फ़ोटो चुनें (Optional)'}</span>
+                      </span>
+                      {ledgerEditFile && <CheckCircle className="h-4 w-4 text-emerald-600 shrink-0" />}
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="image/*"
+                        onChange={(e) => setLedgerEditFile(e.target.files?.[0] || null)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      disabled={isSavingLedgerEdit || ledgerEditAmount === '' || isNaN(Number(ledgerEditAmount)) || Number(ledgerEditAmount) < 0}
+                      onClick={async () => {
+                        setIsSavingLedgerEdit(true)
+                        try {
+                          await handleInlinePayment(ledgerEditDay.date, ledgerEditAmount, ledgerEditFile)
+                          setLedgerEditDay(null)
+                          setLedgerEditFile(null)
+                        } finally {
+                          setIsSavingLedgerEdit(false)
+                        }
+                      }}
+                      className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 cursor-pointer"
+                    >
+                      {isSavingLedgerEdit ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+                      <span>अपडेट सेव करें</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        const dStr = format(ledgerEditDay.date, 'yyyy-MM-dd')
+                        setLedgerEditDay(null)
+                        openDailyShiftModal(dStr)
+                      }}
+                      className="h-10 px-3 rounded-xl border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 font-bold text-xs cursor-pointer"
+                      title="KM, Rapido/Ola/Uber और खर्च भी बदलें"
+                    >
+                      पूरा शिफ्ट फॉर्म
+                    </Button>
+                  </div>
+
+                  {/* Delete / Reset Option */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-500 font-medium">गलत एंट्री हो गई?</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmDeleteDay(true)}
+                      className="h-8 px-2.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>इस दिन का डेटा हटाएं (Reset)</span>
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-1.5 text-xs">
+                    <p className="font-black text-rose-900 text-sm">
+                      क्या आप वाकई {formatDateDDMMYYYY(ledgerEditDay.date)} का पूरा डेटा हटाना चाहते हैं?
+                    </p>
+                    <p className="text-rose-700 font-medium leading-relaxed">
+                      इसे हटाने पर इस दिन की कमाई, शिफ्ट मीटर रिकॉर्ड और रेंट लेज़र एंट्री आपके और मास्टर एडमिन पोर्टल दोनों से हट जाएगी, और एडमिन को नोटिफिकेशन भेजा जाएगा। इसके बाद आप इस दिन का नया डेटा आराम से दोबारा दर्ज कर सकते हैं।
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setConfirmDeleteDay(false)}
+                      className="flex-1 h-10 rounded-xl font-bold text-xs cursor-pointer"
+                    >
+                      वापस जाएं (Cancel)
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={isDeletingDay}
+                      onClick={() => handleDeleteDayEntry(ledgerEditDay.date)}
+                      className="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-1.5 cursor-pointer"
+                    >
+                      {isDeletingDay ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      <span>{isDeletingDay ? 'डिलीट हो रहा है...' : 'हाँ, पूरा डेटा हटाएं'}</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Driver Screenshot Lightbox Modal */}

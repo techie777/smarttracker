@@ -140,3 +140,108 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to save daily earning' }, { status: 500 })
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session) {
+      return NextResponse.json({ error: 'Session Required' }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    let dateParam = searchParams.get('date') || ''
+    if (!dateParam) {
+      try {
+        const body = await request.json()
+        dateParam = body?.date || ''
+      } catch {}
+    }
+
+    if (!dateParam || !/^\d{4}-\d{2}-\d{2}/.test(dateParam)) {
+      return NextResponse.json({ error: 'Valid YYYY-MM-DD date is required' }, { status: 400 })
+    }
+
+    const dateStr = dateParam.slice(0, 10)
+    const utcMidnight = new Date(`${dateStr}T00:00:00.000Z`)
+    const istStart = new Date(`${dateStr}T00:00:00+05:30`)
+    const istEnd = new Date(istStart.getTime() + 86400000)
+
+    const client = await clientPromise
+    const db = client.db('smarttracker')
+    const userId = safeObjectId(session.user.id) as any
+
+    const rider = await db.collection('users').findOne({ _id: userId })
+    const vehicle = await db.collection('vehicles').findOne({
+      $or: [{ driverId: userId }, { driverId: session.user.id }]
+    })
+
+    const driverName = rider?.profile?.name || session.user.name || session.user.username || 'Driver'
+    const vehiclePlate = (vehicle?.registrationNumber || session.user.assignedVehicleReg || 'MP09DS6685').toUpperCase().trim()
+
+    // Remove daily entry across earnings, collections, and daily_logs so Admin & Vendor stay 100% synced
+    const [earningsDel, collectionsDel, logsDel] = await Promise.all([
+      db.collection('earnings').deleteMany({
+        driverId: { $in: [userId, session.user.id] },
+        $or: [
+          { dateStr },
+          { date: dateStr },
+          { date: utcMidnight },
+          { date: { $gte: istStart, $lt: istEnd } }
+        ]
+      }),
+      db.collection('collections').deleteMany({
+        riderId: { $in: [session.user.id, userId] },
+        date: dateStr
+      }),
+      db.collection('daily_logs').deleteMany({
+        date: dateStr,
+        $or: [
+          { driverId: session.user.id },
+          { driverId: userId },
+          { vehiclePlate }
+        ]
+      })
+    ])
+
+    // Recalculate vehicle's latest odometer if logs remain
+    if (vehicle) {
+      const latestLog = await db.collection('daily_logs')
+        .find({ vehiclePlate, endKm: { $gt: 0 } })
+        .sort({ date: -1, updatedAt: -1 })
+        .limit(1)
+        .toArray()
+      if (latestLog[0]?.endKm) {
+        await db.collection('vehicles').updateOne(
+          { _id: vehicle._id },
+          { $set: { currentOdometer: Number(latestLog[0].endKm), updatedAt: new Date() } }
+        )
+      }
+    }
+
+    // Notify Master Admin about vendor deletion/reset
+    await createAdminNotification({
+      type: 'daily_log',
+      priority: 'high',
+      title: `🗑️ दैनिक एंट्री डिलीट: ${driverName}`,
+      message: `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(dateStr)} का दैनिक डेटा व कमाई एंट्री डिलीट (रीसेट) की।`,
+      targetId: session.user.id,
+      targetType: 'daily_log',
+      vendorName: driverName,
+      vendorRole: 'cab_vendor'
+    })
+
+    await SyncPulse.bump()
+
+    return NextResponse.json({
+      message: 'Daily entry deleted and synced successfully',
+      deleted: {
+        earnings: earningsDel.deletedCount,
+        collections: collectionsDel.deletedCount,
+        dailyLogs: logsDel.deletedCount
+      }
+    })
+  } catch (error) {
+    console.error('Daily entry delete error:', error)
+    return NextResponse.json({ error: 'Failed to delete daily entry' }, { status: 500 })
+  }
+}
