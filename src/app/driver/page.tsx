@@ -370,23 +370,22 @@ export default function DriverPage() {
     notes: ''
   })
 
-  // Credit Card Spends Tracker (Bill Date: 26th, Due Date: 11th) - Clean state
-  const [cardSpends, setCardSpends] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('smarttracker_driver_card_spends_v2')
-        if (saved) return JSON.parse(saved)
-      } catch {}
-    }
-    return []
-  })
+  // Credit Card Spends Tracker (Live DB state only - Zero local dummy fallback)
+  const [cardSpends, setCardSpends] = useState<any[]>([])
 
-  // Sync cardSpends to localStorage whenever updated
+  // Clear legacy local mock card cache keys on mount so only live DB records appear
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(cardSpends))
+      try {
+        localStorage.removeItem('smarttracker_driver_card_spends_v2')
+        localStorage.removeItem('mock_earnings')
+        localStorage.removeItem('mock_collections')
+        localStorage.removeItem('mock_daily-logs')
+        localStorage.removeItem('mock_loans')
+        localStorage.removeItem('mock_vehicles')
+      } catch {}
     }
-  }, [cardSpends])
+  }, [])
 
   // Driver Profile Picture State & Upload
   const [driverPhoto, setDriverPhoto] = useState<string | null>(null)
@@ -631,13 +630,14 @@ export default function DriverPage() {
     }
   }
 
-  const fetchDriverData = useCallback(async () => {
-    setLoading(true)
+  const fetchDriverData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
-      const response = await fetch('/api/driver/me')
-      let data = response.ok ? await response.json() : { profile: null, vehicle: null, loan: null, earnings: [] }
+      const response = await fetch('/api/driver/me', { cache: 'no-store' })
+      if (!response.ok) return
+      let data = await response.json()
       
-      const isDemo = response.headers.get('X-Is-Demo-Data') === 'true' || !response.ok
+      const isDemo = response.headers.get('X-Is-Demo-Data') === 'true'
       
       // SENIOR FIX: Profile & Identity Merging
       const allDrivers = mergeWithMock('drivers', data.profile ? [data.profile] : [], isDemo)
@@ -646,7 +646,6 @@ export default function DriverPage() {
         data.profile = currentDriver
       }
       const serverLoans = data.loans || []
-      const mockLoans = getMockRecords('loans')
       const userId = session?.user?.id
       const username = session?.user?.username
 
@@ -745,10 +744,10 @@ export default function DriverPage() {
     }
   }, [session?.user, fetchDriverData])
 
-  // Fetch Card Spends & Service Records from MongoDB API
+  // Fetch Card Spends & Service Records from MongoDB API (no-store real-time)
   const fetchCardSpends = useCallback(async () => {
     try {
-      const res = await fetch('/api/credit-cards/spends')
+      const res = await fetch('/api/credit-cards/spends', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data)) {
@@ -759,9 +758,6 @@ export default function DriverPage() {
             (s.driverName && s.driverName.toLowerCase().includes(myName.toLowerCase()))
           )
           setCardSpends(mySpends)
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(mySpends))
-          }
         }
       }
     } catch (e) {
@@ -771,7 +767,7 @@ export default function DriverPage() {
 
   const fetchServiceRecords = useCallback(async () => {
     try {
-      const res = await fetch('/api/service-records')
+      const res = await fetch('/api/service-records', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data)) {
@@ -794,7 +790,7 @@ export default function DriverPage() {
   }, [fetchCardSpends, fetchServiceRecords])
 
   const handleLiveSync = useCallback(() => {
-    fetchDriverData()
+    fetchDriverData(true)
     fetchCardSpends()
     fetchServiceRecords()
   }, [fetchDriverData, fetchCardSpends, fetchServiceRecords])

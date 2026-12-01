@@ -9,26 +9,23 @@ import { mergeWithMock, getMockRecords, saveMockRecord, deleteMockRecord } from 
 export class Repository {
   static async fetchAll(key: string, apiPath: string) {
     try {
-      const response = await fetch(apiPath)
+      const response = await fetch(apiPath, { cache: 'no-store' })
+      if (!response.ok) {
+        return []
+      }
       const data = await response.json()
       const isDemo = response.headers.get('X-Is-Demo-Data') === 'true'
       
-      // SENIOR AUDIT: Ensure we always return an array even on 500
+      // SENIOR AUDIT: Ensure we always return an array and trust live DB over cache
       const serverData = Array.isArray(data) ? data : []
       return mergeWithMock(key, serverData, isDemo)
     } catch (error) {
       console.error(`Repository Error [${key}]:`, error)
-      return mergeWithMock(key, [])
+      return []
     }
   }
 
   static async save(key: string, apiPath: string, payload: any, method: 'POST' | 'PUT' = 'POST') {
-    // SENIOR AUDIT: Optimistic Local-First Persistence
-    // Save to Mock Registry IMMEDIATELY so other tabs see it even if the API is slow/fails
-    if (payload && (payload._id || payload.id)) {
-      saveMockRecord(key, payload)
-    }
-
     try {
       const response = await fetch(apiPath, {
         method,
@@ -38,14 +35,19 @@ export class Repository {
       
       const result = await response.json()
       if (response.ok) {
-        // Re-save with the server's authoritative data (e.g. real IDs)
-        saveMockRecord(key, result.data || result)
+        if (typeof window !== 'undefined') {
+          try {
+            const ch = new BroadcastChannel('smart_sync')
+            ch.postMessage({ type: 'update', key, record: result.data || result })
+            ch.close()
+          } catch {}
+        }
         return { success: true, data: result.data || result }
       }
       return { success: false, error: result.error || 'Failed to save' }
     } catch (error) {
-      console.warn(`Repository Save [${key}] API failure, local record retained.`, error)
-      return { success: true, isLocal: true } // Return success as local record is saved
+      console.warn(`Repository Save [${key}] API failure:`, error)
+      return { success: false, error: 'Network error while saving' }
     }
   }
 

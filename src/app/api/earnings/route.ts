@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth'
 import { ObjectId } from 'mongodb'
 import { createAdminNotification } from '@/lib/notifications'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET(request: NextRequest) {
   try {
@@ -79,6 +80,8 @@ export async function POST(request: NextRequest) {
       vendorName: dName,
       vendorRole: 'cab_vendor'
     })
+
+    await SyncPulse.bump()
 
     return NextResponse.json({ message: 'Earnings submitted successfully', data: earningRecord })
   } catch (error) {

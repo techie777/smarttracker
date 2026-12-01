@@ -52,11 +52,11 @@ export default function DashboardPage() {
         RiderRepository.getAll(),
         DailyLogRepository.getAll(),
         ChallanRepository.getAll(),
-        fetch('/api/dairy').then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
-        fetch('/api/family/documents').then(r => r.ok ? r.json() : { documents: [] }).catch(() => ({ documents: [] })),
-        fetch('/api/family/expenses').then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
-        fetch('/api/recipes').then(r => r.ok ? r.json() : []).catch(() => []),
-        fetch('/api/credit-cards/spends').then(r => r.ok ? r.json() : []).catch(() => [])
+        fetch('/api/dairy', { cache: 'no-store' }).then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
+        fetch('/api/family/documents', { cache: 'no-store' }).then(r => r.ok ? r.json() : { documents: [] }).catch(() => ({ documents: [] })),
+        fetch('/api/family/expenses', { cache: 'no-store' }).then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
+        fetch('/api/recipes', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/credit-cards/spends', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => [])
       ])
 
       const vehList = Array.isArray(vehRes) ? vehRes : []

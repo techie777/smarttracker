@@ -111,8 +111,13 @@ export const mergeWithMock = (key: string, serverData: any, isDemo: boolean = fa
   const safeServerData = Array.isArray(serverData) ? serverData : []
 
   // When live MongoDB Atlas is active (!isDemo), live database is the single authoritative source of truth.
-  // Do NOT re-inject obsolete dummy mock records from the browser's localStorage.
+  // Purge any obsolete browser mock records and NEVER re-inject stale localStorage data.
   if (!isDemo) {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(`mock_${key}`)
+      } catch {}
+    }
     if (key === 'drivers' || key === 'users') {
       const seen = new Set<string>()
       return safeServerData.filter(user => {

@@ -185,14 +185,14 @@ function DailyLogsContent() {
     setShowAddDialog(true)
   }, [formData.vehiclePlate, getAutoStartKm])
 
-  const fetchLogs = useCallback(async () => {
-    setLoading(true)
+  const fetchLogs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const [logsData, vehiclesData, spendsData, srvData] = await Promise.all([
         DailyLogRepository.getAll(),
         VehicleRepository.getAll(),
-        fetch('/api/credit-cards/spends').then(r => r.ok ? r.json() : []).catch(() => []),
-        fetch('/api/service-records').then(r => r.ok ? r.json() : []).catch(() => [])
+        fetch('/api/credit-cards/spends', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/service-records', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => [])
       ])
       setLogs(logsData || [])
       setVehicles(vehiclesData || [])
@@ -209,7 +209,11 @@ function DailyLogsContent() {
     fetchLogs()
   }, [fetchLogs])
 
-  useSyncRegistry(fetchLogs, ['daily-logs', 'daily_logs', 'vehicles', 'credit-card-spends', 'credit-cards', 'collections'])
+  const handleSilentSync = useCallback(() => {
+    fetchLogs(true)
+  }, [fetchLogs])
+
+  useSyncRegistry(handleSilentSync, ['daily-logs', 'daily_logs', 'vehicles', 'credit-card-spends', 'credit-cards', 'collections'])
 
   // Keep admin daily-logs date state automatically synced across midnight / tab resume
   useEffect(() => {

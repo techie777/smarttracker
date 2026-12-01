@@ -46,6 +46,8 @@ export async function PUT(
       { returnDocument: 'after' }
     )
 
+    await SyncPulse.bump()
+
     return NextResponse.json(result || { ...body, _id: id })
   } catch (error) {
     return NextResponse.json({ error: 'Failed to update daily log' }, { status: 500 })

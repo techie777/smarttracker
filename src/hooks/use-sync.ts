@@ -1,68 +1,67 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * useSyncRegistry Hook
  * 
  * Listens for 'smart_sync' events from any tab and triggers a re-fetch.
- * Also implements a fallback interval for cross-session/cross-browser eventually-consistent sync.
+ * Also polls the authoritative server SyncPulse version with no-store caching
+ * so Admin and Vendor portals always reflect real-time DB changes without stale data.
  */
 export function useSyncRegistry(callback: () => void, keys: string[] = []) {
+  const callbackRef = useRef(callback)
+  callbackRef.current = callback
+  const keysKey = JSON.stringify(keys)
+
   useEffect(() => {
-    // 1. Listen for Broadcast Events (Instant Cross-Tab Sync)
-    const channel = new BroadcastChannel('smart_sync')
-    
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('smart_sync') : null
+
     const handleMessage = (event: MessageEvent) => {
-      // If keys are provided, only sync if the broadcast key matches
       if (keys.length > 0 && event.data?.key && !keys.includes(event.data.key)) {
         return
       }
-      
-      console.log(`[SmartSync] Signal received for ${event.data?.key || 'all'}. Re-fetching...`)
-      callback()
+      callbackRef.current()
     }
-    
-    channel.onmessage = handleMessage
-    
-    // 2. Global Pulse Listener (Cross-Account/Cross-Browser Sync)
-    // Every 3 seconds, check the registry version on the server
+
+    if (channel) {
+      channel.onmessage = handleMessage
+    }
+
     let lastPulse = -1
     const checkPulse = async () => {
       try {
-        const res = await fetch('/api/sync/pulse')
+        const res = await fetch('/api/sync/pulse', { cache: 'no-store' })
         if (!res.ok) return
         const { version } = await res.json()
-        if (lastPulse !== -1 && version > lastPulse) {
-          console.log(`[SmartSync] Pulse version ${version} > ${lastPulse}. Triggering global refresh...`)
-          callback()
+        if (lastPulse !== -1 && version !== lastPulse) {
+          callbackRef.current()
         }
         lastPulse = version
-      } catch (e) {
-        // Silently handle offline/failure
+      } catch {
+        // Ignore transient network errors
       }
     }
 
-    const pulseInterval = setInterval(checkPulse, 3000)
-    checkPulse() // Initial check
+    const pulseInterval = setInterval(checkPulse, 2000)
+    checkPulse()
 
-    // 3. Fallback Interval (Eventual Consistency)
-    // Every 30 seconds, force a refresh regardless of pulse
     const fallbackInterval = setInterval(() => {
-      callback()
+      callbackRef.current()
     }, 30000)
 
-    // 4. Window Focus Sync
-    // Refetch when the user comes back to this tab
-    const handleFocus = () => {
-      checkPulse() // Check pulse immediately on focus
-      callback()
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'hidden') return
+      checkPulse()
+      callbackRef.current()
     }
-    window.addEventListener('focus', handleFocus)
+    window.addEventListener('focus', handleFocusOrVisible)
+    document.addEventListener('visibilitychange', handleFocusOrVisible)
 
     return () => {
-      channel.close()
+      channel?.close()
       clearInterval(pulseInterval)
       clearInterval(fallbackInterval)
-      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('focus', handleFocusOrVisible)
+      document.removeEventListener('visibilitychange', handleFocusOrVisible)
     }
-  }, [callback, JSON.stringify(keys)])
+  }, [keysKey])
 }
