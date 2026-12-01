@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -72,6 +72,8 @@ function DailyLogsContent() {
   const [loading, setLoading] = useState(true)
   const [selectedVehicle, setSelectedVehicle] = useState('all')
   const [selectedDateFilter, setSelectedDateFilter] = useState('')
+  const [currentTodayStr, setCurrentTodayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const prevAdminTodayRef = useRef(currentTodayStr)
   const initialTab = searchParams?.get('tab')
   const [activeTab, setActiveTab] = useState<'dailyRuns' | 'serviceBook' | 'creditCardSpends'>(
     initialTab === 'serviceBook' || initialTab === 'creditCardSpends' ? initialTab : 'dailyRuns'
@@ -209,6 +211,32 @@ function DailyLogsContent() {
 
   useSyncRegistry(fetchLogs, ['daily-logs', 'daily_logs', 'vehicles', 'credit-card-spends', 'credit-cards', 'collections'])
 
+  // Keep admin daily-logs date state automatically synced across midnight / tab resume
+  useEffect(() => {
+    const syncAdminDate = () => {
+      const freshStr = format(new Date(), 'yyyy-MM-dd')
+      const prevStr = prevAdminTodayRef.current
+      if (freshStr !== prevStr) {
+        prevAdminTodayRef.current = freshStr
+        setCurrentTodayStr(freshStr)
+        setFormData(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+        setServiceForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+        setCardSpendForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+      }
+    }
+    const timer = setInterval(syncAdminDate, 30000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncAdminDate()
+    }
+    window.addEventListener('focus', syncAdminDate)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', syncAdminDate)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
+
   // Timeframe checking helper
   const matchesTimeframe = useCallback((dateStr: string) => {
     if (!dateStr) return true
@@ -219,10 +247,10 @@ function DailyLogsContent() {
     
     try {
       const itemDate = parseISO(dateStr)
-      const now = selectedDateFilter ? parseISO(selectedDateFilter) : new Date()
+      const now = selectedDateFilter ? parseISO(selectedDateFilter) : parseISO(currentTodayStr)
 
       if (timeframe === 'daily') {
-        const todayStr = selectedDateFilter || format(new Date(), 'yyyy-MM-dd')
+        const todayStr = selectedDateFilter || currentTodayStr
         return dateStr === todayStr
       }
       if (timeframe === 'weekly') {
@@ -237,7 +265,7 @@ function DailyLogsContent() {
       return true
     }
     return true
-  }, [timeframe, selectedDateFilter])
+  }, [timeframe, selectedDateFilter, currentTodayStr])
 
   // Filtered logs with timeframe
   const filteredLogs = useMemo(() => {

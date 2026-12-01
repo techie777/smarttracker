@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 // SENIOR FIX: Removed missing sonner dependency to fix build crash
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,7 +23,7 @@ import { useSyncRegistry } from '@/hooks/use-sync'
 import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isFuture, isSameDay, subDays, addDays, parseISO } from 'date-fns'
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isAfter, startOfDay, subDays, addDays, parseISO } from 'date-fns'
 import {
   Dialog,
   DialogContent,
@@ -423,10 +423,46 @@ export default function DriverPage() {
   const [activeProofUrl, setActiveProofUrl] = useState<string | null>(null)
   const [activeLogProof, setActiveLogProof] = useState<any>(null)
 
-  // Filtering
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth())
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  // Filtering & Live Auto-Advancing Clock / Calendar State
+  const [currentTime, setCurrentTime] = useState<Date>(() => new Date())
+  const prevTodayStrRef = useRef<string>(format(new Date(), 'yyyy-MM-dd'))
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth())
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear())
   const [rentChangedAlert, setRentChangedAlert] = useState(false)
+
+  // Real-time digital watch & automatic midnight/day-change calendar rollover (essential for open tabs & installed PWAs)
+  useEffect(() => {
+    const syncClockAndCalendar = () => {
+      const fresh = new Date()
+      setCurrentTime(fresh)
+      const freshStr = format(fresh, 'yyyy-MM-dd')
+      const prevStr = prevTodayStrRef.current
+      if (freshStr !== prevStr) {
+        const prevDateObj = parseISO(prevStr)
+        prevTodayStrRef.current = freshStr
+        setViewDate(prev => (isSameDay(prev, prevDateObj) ? fresh : prev))
+        setSelectedMonth(prev => (prev === prevDateObj.getMonth() ? fresh.getMonth() : prev))
+        setSelectedYear(prev => (prev === prevDateObj.getFullYear() ? fresh.getFullYear() : prev))
+        setDailyShiftForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+        setNewSpendForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+        setNewServiceForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+      }
+    }
+
+    syncClockAndCalendar()
+    const intervalId = setInterval(syncClockAndCalendar, 1000)
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncClockAndCalendar()
+    }
+    window.addEventListener('focus', syncClockAndCalendar)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      clearInterval(intervalId)
+      window.removeEventListener('focus', syncClockAndCalendar)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
 
   // Form States
   const [paymentData, setPaymentData] = useState({ method: '', otherName: '', screenshot: null as File | null, status: 'paid' as 'paid' | 'unpaid', amount: '' })
@@ -1017,9 +1053,12 @@ export default function DriverPage() {
     let totalExpenses = 0
     let daysTracked = 0
     
+    const todayStart = startOfDay(currentTime)
+
     const ledgerData = days.map(date => {
-      const isToday = isSameDay(date, new Date())
-      const isPast = !isFuture(date)
+      const isToday = isSameDay(date, currentTime)
+      const isFutureDay = isAfter(startOfDay(date), todayStart)
+      const isPast = !isFutureDay
       
       const dateStr = format(date, 'yyyy-MM-dd')
 
@@ -1070,7 +1109,7 @@ export default function DriverPage() {
         isToday,
         paid,
         expenses,
-        isFuture: isFuture(date),
+        isFuture: isFutureDay,
         isPast,
         dayEarned,
         isOffDuty,
@@ -1082,10 +1121,10 @@ export default function DriverPage() {
     })
     
     const totalDaysInMonth = days.length
-    const totalDays = Math.min(totalDaysInMonth, 28) // Cap at 28 days per month
+    const totalDays = totalDaysInMonth // Dynamic days per month (e.g. 31 in Dec, 30 in Nov, 28/29 in Feb)
     
-    const pastDays = days.filter(d => !isFuture(d)).length
-    const payablePastDays = Math.min(pastDays, 28) // Cap arrears to 28 days
+    const pastDays = days.filter(d => !isAfter(startOfDay(d), todayStart)).length
+    const payablePastDays = pastDays
     const dueTillNow = payablePastDays * dailyRent
     
     const finance = reconcileFleetFinances(driverData?.profile, driverData?.vehicle, driverData?.earnings || [])
@@ -1172,17 +1211,21 @@ export default function DriverPage() {
   }
 
   const myDailyLogs = driverData?.dailyLogs || [];
-  const todayDateStr = format(new Date(), 'yyyy-MM-dd');
+  const todayDateStr = format(currentTime, 'yyyy-MM-dd');
   const todayLog = myDailyLogs.find((l: any) => l.date === todayDateStr);
   const myChallans = driverData?.challans || [];
   const pendingChallans = myChallans.filter((c: any) => c.status === 'pending');
   const pendingChallanTotal = pendingChallans.reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
 
   // Earning Calculations for Dashboard Stats (Today, Week, Month)
-  const now = new Date();
+  const now = currentTime;
   const oneWeekAgo = subDays(now, 7);
   const currentMonthIdx = now.getMonth();
   const currentYearVal = now.getFullYear();
+  const currentMonthDaysCount = eachDayOfInterval({
+    start: startOfMonth(now),
+    end: endOfMonth(now)
+  }).length;
 
   // 1. Today's Earning
   const rawTodayEarning = todayLog?.earnings?.total 
@@ -1205,7 +1248,7 @@ export default function DriverPage() {
 
   // Date Navigator State & Computed Values for Navigated Date (Defaults to Today)
   const viewDateStr = format(viewDate, 'yyyy-MM-dd');
-  const isViewingToday = isSameDay(viewDate, new Date());
+  const isViewingToday = isSameDay(viewDate, currentTime);
 
   const viewLog = (driverData?.dailyLogs || []).find((l: any) => {
     if (!l.date) return false;
@@ -1239,8 +1282,8 @@ export default function DriverPage() {
   const isViewDatePaid = viewPayment?.status === 'paid' || (Number(viewPayment?.amount) >= dailyRent);
 
   const handlePrevDay = () => setViewDate(prev => subDays(prev, 1));
-  const handleNextDay = () => setViewDate(prev => isSameDay(prev, new Date()) ? prev : addDays(prev, 1));
-  const handleToday = () => setViewDate(new Date());
+  const handleNextDay = () => setViewDate(prev => isSameDay(prev, currentTime) ? prev : addDays(prev, 1));
+  const handleToday = () => setViewDate(currentTime);
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.value) {
       const selected = parseISO(e.target.value);
@@ -1316,7 +1359,7 @@ export default function DriverPage() {
           <input
             type="date"
             aria-label="Select Date"
-            max={format(new Date(), 'yyyy-MM-dd')}
+            max={todayDateStr}
             value={viewDateStr}
             onChange={handleDateChange}
             className="h-8 text-xs font-bold border border-slate-200 rounded-lg px-2 bg-slate-50 text-slate-700 cursor-pointer hover:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
@@ -1338,7 +1381,7 @@ export default function DriverPage() {
   }, 0);
   const weekEarning = logsWeekSum;
 
-  // 3. Month's Earning
+  // 3. Month's Earning & Active Working Days for Current Calendar Month
   const logsMonthSum = myDailyLogs.reduce((acc: number, l: any) => {
     try {
       const d = parseISO(l.date);
@@ -1348,9 +1391,31 @@ export default function DriverPage() {
     } catch {}
     return acc;
   }, 0);
+  const currentMonthActiveDateSet = new Set<string>();
+  myDailyLogs.forEach((l: any) => {
+    try {
+      if (!l.date) return;
+      const d = parseISO(l.date);
+      if (d.getMonth() === currentMonthIdx && d.getFullYear() === currentYearVal && ((Number(l.earnings?.total) || 0) > 0 || (Number(l.expenses?.total) || 0) > 0)) {
+        currentMonthActiveDateSet.add(l.date.slice(0, 10));
+      }
+    } catch {}
+  });
+  (driverData?.earnings || []).forEach((e: any) => {
+    try {
+      const dStr = e.dateStr || (e.date ? format(e.date instanceof Date ? e.date : new Date(e.date), 'yyyy-MM-dd') : '');
+      if (!dStr) return;
+      const d = parseISO(dStr);
+      if (d.getMonth() === currentMonthIdx && d.getFullYear() === currentYearVal && (Number(e.amount) || 0) > 0) {
+        currentMonthActiveDateSet.add(dStr);
+      }
+    } catch {}
+  });
+  const currentMonthDaysTracked = currentMonthActiveDateSet.size;
   const monthEarning = logsMonthSum;
   const ledgerMonthEarned = ledgerData.filter(d => !d.isFuture).reduce((acc: number, d: any) => acc + (d.dayEarned || 0), 0);
-  const effectiveMonthEarning = Math.max(monthEarning, ledgerMonthEarned);
+  const effectiveMonthEarning = ledgerMonthEarned;
+  const monthlyTargetAmount = 2000 * totalDays;
 
   // Reusable Monthly Rent Ledger Section
   const dailySettlementView = (
@@ -1366,7 +1431,7 @@ export default function DriverPage() {
               </h3>
             </div>
             <p className="text-xs text-slate-500 font-medium">
-              प्रतिदिन निर्धारित कार EMI: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> (मासिक ₹13,950 EMI) • दैनिक लक्ष्य: <strong className="text-slate-800 font-bold">₹2,000 / दिन</strong>
+              प्रतिदिन निर्धारित कार EMI: <strong className="text-slate-800 font-bold">₹{dailyRent} / दिन</strong> (मासिक ₹{(dailyRent * totalDays).toLocaleString('en-IN')} EMI • {totalDays} दिन) • दैनिक लक्ष्य: <strong className="text-slate-800 font-bold">₹2,000 / दिन</strong>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
@@ -1521,20 +1586,20 @@ export default function DriverPage() {
                   <span>🏆</span> मासिक लक्ष्य (Monthly)
                 </span>
                 <Badge className={cn("text-[10px] font-black border-0 px-2 py-0.5 shadow-2xs", 
-                  effectiveMonthEarning >= 60000 ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+                  effectiveMonthEarning >= monthlyTargetAmount ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
                 )}>
-                  {effectiveMonthEarning >= 60000 ? `✓ OK (+₹${(effectiveMonthEarning - 60000).toLocaleString('en-IN')})` : `-₹${(60000 - effectiveMonthEarning).toLocaleString('en-IN')} बाकी`}
+                  {effectiveMonthEarning >= monthlyTargetAmount ? `✓ OK (+₹${(effectiveMonthEarning - monthlyTargetAmount).toLocaleString('en-IN')})` : `-₹${(monthlyTargetAmount - effectiveMonthEarning).toLocaleString('en-IN')} बाकी`}
                 </Badge>
               </div>
               <div>
                 <div className="flex items-baseline justify-between text-xs mb-1">
-                  <span className="text-slate-300 font-medium text-[11px]">टारगेट: ₹60,000 (30 दिन)</span>
-                  <span className="text-amber-300 font-extrabold text-[11px]">{Math.min(100, Math.round((effectiveMonthEarning / 60000) * 100))}%</span>
+                  <span className="text-slate-300 font-medium text-[11px]">टारगेट: ₹{monthlyTargetAmount.toLocaleString('en-IN')} ({totalDays} दिन)</span>
+                  <span className="text-amber-300 font-extrabold text-[11px]">{Math.min(100, Math.round((effectiveMonthEarning / monthlyTargetAmount) * 100))}%</span>
                 </div>
                 <div className="w-full bg-black/30 h-1.5 rounded-full overflow-hidden mb-2">
                   <div 
-                    className={cn("h-full rounded-full transition-all duration-500", effectiveMonthEarning >= 60000 ? "bg-emerald-400" : "bg-amber-400")}
-                    style={{ width: `${Math.min(100, Math.round((effectiveMonthEarning / 60000) * 100))}%` }}
+                    className={cn("h-full rounded-full transition-all duration-500", effectiveMonthEarning >= monthlyTargetAmount ? "bg-emerald-400" : "bg-amber-400")}
+                    style={{ width: `${Math.min(100, Math.round((effectiveMonthEarning / monthlyTargetAmount) * 100))}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-white/10">
@@ -1574,7 +1639,7 @@ export default function DriverPage() {
   );
 
   const getStandardGreeting = () => {
-    const hour = new Date().getHours()
+    const hour = currentTime.getHours()
     if (hour < 12) return "Good Morning!"
     if (hour < 17) return "Good Afternoon!"
     return "Good Evening!"
@@ -1582,19 +1647,38 @@ export default function DriverPage() {
 
   const overviewCard = (
     <div className="space-y-5">
-      {/* 1. Welcome & Greeting Banner with Emojis */}
+      {/* 1. Welcome & Greeting Banner with Emojis & Live Digital Watch */}
       <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-primary text-white rounded-md p-5 sm:p-6 shadow-md shadow-primary/20 relative overflow-hidden">
         <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded text-white">
-                👋 {getStandardGreeting()} {session?.user?.name || 'Vinay Dobre'}!
-              </span>
-              <span className="text-xs text-white/80 font-medium">
-                • {format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})
-              </span>
+          <div className="space-y-1 flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded text-white">
+                  👋 {getStandardGreeting()} {session?.user?.name || 'Vinay Dobre'}!
+                </span>
+                <span className="text-xs text-white/80 font-medium">
+                  • {format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})
+                </span>
+              </div>
+
+              {/* Compact Live Digital Watch (HH:MM) */}
+              <div
+                className="inline-flex items-center gap-1.5 bg-slate-950/35 backdrop-blur-xs border border-white/25 px-2.5 py-1 rounded-md shadow-inner shrink-0"
+                title="लाइव समय (Live Watch)"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span
+                  suppressHydrationWarning
+                  className="font-mono tabular-nums text-xs sm:text-sm font-black tracking-[0.16em] text-white leading-none select-none"
+                >
+                  {format(currentTime, 'HH')}
+                  <span className="text-amber-300 animate-pulse">:</span>
+                  {format(currentTime, 'mm')}
+                </span>
+              </div>
             </div>
+
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है! 🚀` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
             </h2>
@@ -1603,22 +1687,21 @@ export default function DriverPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge className={cn(
-              "border-0 text-xs font-extrabold px-3 py-1.5 rounded-md shadow-xs",
-              viewLog ? "bg-emerald-400 text-emerald-950" : "bg-amber-400 text-amber-950"
-            )}>
-              {viewLog ? `🟢 ${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज ✓` : "⚡ शिफ्ट बाकी है"}
-            </Badge>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {viewLog && (
+              <Badge className="border-0 text-xs font-extrabold px-2.5 py-1 rounded-md shadow-xs bg-emerald-400 text-emerald-950">
+                🟢 {isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज ✓
+              </Badge>
+            )}
 
-            {/* Shift Modal Button for Navigated Date */}
+            {/* Compact Shift Modal Button for Navigated Date */}
             <Button
               onClick={() => openDailyShiftModal(viewDateStr)}
               size="sm"
-              className="h-8 rounded-md bg-white text-slate-900 hover:bg-slate-100 font-black text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all"
+              className="h-7 rounded-md bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-[11px] gap-1 px-2.5 shadow-sm cursor-pointer active:scale-95 transition-all"
             >
-              <Plus className="w-3.5 h-3.5 text-primary" />
-              <span>{viewLog ? `${isViewingToday ? "आज" : "इस दिन"} का हिसाब अपडेट करें` : `+ ${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
+              <Plus className="w-3 h-3 text-primary" />
+              <span>{viewLog ? `${isViewingToday ? "आज" : "इस दिन"} का हिसाब अपडेट करें` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
             </Button>
           </div>
         </div>
@@ -1692,7 +1775,7 @@ export default function DriverPage() {
               ₹{monthEarning.toLocaleString('en-IN')}
             </p>
             <p className="text-[11px] font-bold text-purple-600 flex items-center gap-1">
-              <span>⭐ {daysTracked} / {totalDays} दिन सक्रिय कार्य</span>
+              <span>⭐ {currentMonthDaysTracked} / {currentMonthDaysCount} दिन सक्रिय कार्य</span>
             </p>
           </div>
         </div>
