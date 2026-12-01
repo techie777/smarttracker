@@ -1,10 +1,41 @@
 'use client'
 
+import { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { HeartHandshake } from 'lucide-react'
 
 export default function DairyTargetsPage() {
+  const [dairyLogs, setDairyLogs] = useState<any[]>([])
+
+  useEffect(() => {
+    fetch('/api/dairy')
+      .then(r => r.ok ? r.json() : { logs: [] })
+      .then(d => {
+        if (d.success && Array.isArray(d.logs)) setDairyLogs(d.logs)
+      })
+      .catch(() => {})
+  }, [])
+
+  const currentStats = useMemo(() => {
+    if (dairyLogs.length === 0) {
+      return { latestYield: 0, latestSold: 0, latestRevenue: 0, latestCost: 0, latestProfit: 0, monthProfit: 0 }
+    }
+    const latest = dairyLogs[0]
+    const monthPrefix = new Date().toISOString().slice(0, 7)
+    const monthProfit = dairyLogs
+      .filter(l => (l.date || '').startsWith(monthPrefix))
+      .reduce((s, l) => s + (Number(l.netProfit) || 0), 0)
+    return {
+      latestYield: Number(latest.totalYield || latest.totalLiters || 0),
+      latestSold: Number(latest.soldMilk || 0),
+      latestRevenue: Number(latest.grossRevenue || 0),
+      latestCost: Number(latest.totalDailyCost || latest.totalExpense || 0),
+      latestProfit: Number(latest.netProfit || 0),
+      monthProfit
+    }
+  }, [dairyLogs])
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       {/* 1. सरल हेडर (Clean Header) */}
@@ -46,30 +77,32 @@ export default function DairyTargetsPage() {
           <div className="bg-surface rounded-lg p-4 border border-outline/10 shadow-xs space-y-1.5">
             <span className="text-[11px] font-bold text-on-surface-variant uppercase">दैनिक दूध</span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-sky-700">15</span>
+              <span className="text-2xl font-black text-sky-700">{currentStats.latestYield}</span>
               <span className="text-xs font-semibold text-on-surface-variant">लीटर / दिन</span>
             </div>
-            <p className="text-[11px] text-on-surface-variant font-medium">14L बिक्री @ ₹60/L</p>
+            <p className="text-[11px] text-on-surface-variant font-medium">
+              {dairyLogs.length > 0 ? `${currentStats.latestSold}L बिक्री @ ₹60/L` : 'कोई लॉग दर्ज नहीं'}
+            </p>
           </div>
 
           {/* वर्तमान दैनिक कमाई */}
           <div className="bg-surface rounded-lg p-4 border border-outline/10 shadow-xs space-y-1.5">
             <span className="text-[11px] font-bold text-on-surface-variant uppercase">दैनिक कमाई</span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-emerald-700 font-mono">₹840</span>
+              <span className="text-2xl font-black text-emerald-700 font-mono">₹{currentStats.latestRevenue.toLocaleString('en-IN')}</span>
               <span className="text-xs font-semibold text-on-surface-variant">/ दिन</span>
             </div>
-            <p className="text-[11px] text-rose-600 font-medium">दैनिक चारा खर्च: ₹340</p>
+            <p className="text-[11px] text-rose-600 font-medium">दैनिक चारा खर्च: ₹{currentStats.latestCost.toLocaleString('en-IN')}</p>
           </div>
 
           {/* वर्तमान मासिक मुनाफा */}
           <div className="bg-surface rounded-lg p-4 border border-outline/10 shadow-xs space-y-1.5">
             <span className="text-[11px] font-bold text-on-surface-variant uppercase">मासिक मुनाफा</span>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-black text-purple-700 font-mono">₹15,000</span>
+              <span className="text-2xl font-black text-purple-700 font-mono">₹{currentStats.monthProfit.toLocaleString('en-IN')}</span>
               <span className="text-xs font-semibold text-on-surface-variant">/ माह</span>
             </div>
-            <p className="text-[11px] text-primary font-bold">दैनिक शुद्ध बचत: +₹500</p>
+            <p className="text-[11px] text-primary font-bold">दैनिक शुद्ध बचत: +₹{currentStats.latestProfit.toLocaleString('en-IN')}</p>
           </div>
         </div>
       </div>

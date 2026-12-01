@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { 
-  Bell, Check, Trash2, ExternalLink, AlertTriangle, FileWarning, Info,
-  Car, Milk, Wallet, Banknote, CheckCircle2 
+  Bell, Check, ExternalLink, AlertTriangle, FileWarning, Info,
+  Car, Milk, Wallet, Banknote, CreditCard, Clock, Wrench
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -16,10 +16,10 @@ import {
   SheetTrigger,
   SheetFooter
 } from '@/components/ui/sheet'
-import { formatDistanceToNow } from 'date-fns'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { useSyncRegistry } from '@/hooks/use-sync'
+import { formatFullDayDateTime } from '@/lib/date-format'
 
 interface Notification {
   _id: string
@@ -36,6 +36,7 @@ interface Notification {
 }
 
 export function NotificationCenter() {
+  const router = useRouter()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [isOpen, setIsOpen] = useState(false)
@@ -61,8 +62,8 @@ export function NotificationCenter() {
   }, [fetchNotifications])
 
   // Instantly re-fetch notifications if the registry detects a change 
-  // (such as a vendor saving a daily shift log, dairy entry, or collection)
-  useSyncRegistry(fetchNotifications, ['collections', 'notifications', 'daily_logs', 'dairy_logs'])
+  // (such as a vendor saving a daily shift log, dairy entry, card spend, or collection)
+  useSyncRegistry(fetchNotifications, ['collections', 'notifications', 'daily_logs', 'daily-logs', 'dairy_logs', 'credit-card-spends'])
 
   const markAsRead = async (id: string) => {
     try {
@@ -78,16 +79,6 @@ export function NotificationCenter() {
     }
   }
 
-  const clearRead = async () => {
-    try {
-      await fetch('/api/admin/notifications?all=true', { method: 'DELETE' })
-      setNotifications([])
-      setUnreadCount(0)
-    } catch (err) {
-      console.error('Failed to clear notifications:', err)
-    }
-  }
-
   const clearAll = async () => {
     try {
       await fetch('/api/admin/notifications?all=true', { method: 'DELETE' })
@@ -98,29 +89,73 @@ export function NotificationCenter() {
     }
   }
 
-  const getIcon = (type: string, priority: string) => {
-    switch (type) {
+  const getIcon = (n: Notification) => {
+    const isCardSpend = n.targetType === 'credit_card' || (n.type === 'expense' && (n.vendorRole === 'cab_vendor' || n.title?.includes('क्रेडिट कार्ड') || n.message?.includes('क्रेडिट कार्ड')))
+    if (isCardSpend) return <CreditCard className="w-5 h-5 text-purple-600 shrink-0" />
+
+    switch (n.type) {
       case 'daily_log': return <Car className="w-5 h-5 text-sky-500 shrink-0" />
+      case 'service_book': return <Wrench className="w-5 h-5 text-amber-600 shrink-0" />
       case 'dairy': return <Milk className="w-5 h-5 text-emerald-500 shrink-0" />
       case 'expense': return <Wallet className="w-5 h-5 text-teal-500 shrink-0" />
       case 'payment': return <Banknote className="w-5 h-5 text-emerald-500 shrink-0" />
-      case 'arrears': return <AlertTriangle className={cn("w-5 h-5 shrink-0", priority === 'high' ? "text-red-500" : "text-amber-500")} />
+      case 'arrears': return <AlertTriangle className={cn("w-5 h-5 shrink-0", n.priority === 'high' ? "text-red-500" : "text-amber-500")} />
       case 'expiry': return <FileWarning className="w-5 h-5 text-amber-500 shrink-0" />
       default: return <Info className="w-5 h-5 text-blue-500 shrink-0" />
     }
   }
 
-  const getTargetLink = (type: string, id: string) => {
-    switch (type) {
-      case 'daily_log': return `/dashboard/daily-logs`
-      case 'dairy': return `/dashboard/dairy-farming/ledger`
-      case 'expense': return `/dashboard/family/expenses`
-      case 'payment': return `/dashboard/drivers`
-      case 'rider': return id ? `/dashboard/drivers?id=${id}` : `/dashboard/drivers`
-      case 'vehicle': return id ? `/dashboard/vehicles?id=${id}` : `/dashboard/vehicles`
-      case 'document': return id ? `/dashboard/documents?id=${id}` : `/dashboard/documents`
-      default: return '/dashboard'
+  const getTargetLink = (n: Notification) => {
+    const id = n.targetId
+    const tType = n.targetType
+    const type = n.type
+
+    // Credit card spends always go to /dashboard/credit-cards
+    if (
+      tType === 'credit_card' ||
+      (type === 'expense' && (n.vendorRole === 'cab_vendor' || n.title?.includes('क्रेडिट कार्ड') || n.message?.includes('क्रेडिट कार्ड')))
+    ) {
+      return `/dashboard/credit-cards`
     }
+
+    if (type === 'service_book' || tType === 'service_book') {
+      return `/dashboard/daily-logs?tab=serviceBook`
+    }
+
+    if (type === 'daily_log' || type === 'payment' || tType === 'daily_log') {
+      return `/dashboard/daily-logs`
+    }
+
+    if (type === 'dairy' || tType === 'dairy') {
+      return `/dashboard/dairy-farming/ledger`
+    }
+
+    if (type === 'expense' || tType === 'expense') {
+      return `/dashboard/family/expenses`
+    }
+
+    if (type === 'arrears' || tType === 'rider') {
+      return id ? `/dashboard/drivers/${id}` : `/dashboard/drivers`
+    }
+
+    if (tType === 'vehicle') {
+      return id ? `/dashboard/vehicles?id=${id}` : `/dashboard/vehicles`
+    }
+
+    if (type === 'expiry' || tType === 'document') {
+      return `/dashboard/documents`
+    }
+
+    return '/dashboard'
+  }
+
+  const handleOpenNotification = (notification: Notification) => {
+    const targetUrl = getTargetLink(notification)
+    if (!notification.isRead) {
+      markAsRead(notification._id)
+    }
+    setIsOpen(false)
+    router.push(targetUrl)
   }
 
   return (
@@ -170,15 +205,19 @@ export function NotificationCenter() {
               {notifications.map((notification) => (
                 <div 
                   key={notification._id} 
+                  onClick={() => handleOpenNotification(notification)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleOpenNotification(notification); } }}
                   className={cn(
-                    "p-6 flex gap-4 transition-colors group relative",
-                    !notification.isRead ? "bg-surface-container-low/50" : "hover:bg-surface-container-low/30"
+                    "p-5 sm:p-6 flex gap-3.5 transition-colors group relative cursor-pointer text-left",
+                    !notification.isRead ? "bg-surface-container-low/60 hover:bg-surface-container-low" : "hover:bg-surface-container-low/40"
                   )}
                 >
                   <div className="mt-1">
-                    {getIcon(notification.type, notification.priority)}
+                    {getIcon(notification)}
                   </div>
-                  <div className="flex-1 space-y-1">
+                  <div className="flex-1 space-y-1.5 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h4 className={cn(
@@ -193,38 +232,46 @@ export function NotificationCenter() {
                           </Badge>
                         )}
                       </div>
-                      <span className="text-[10px] text-on-surface-variant/40 font-medium shrink-0">
-                        {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
-                      </span>
                     </div>
-                    <p className="text-[13px] text-on-surface-variant/70 leading-relaxed font-medium">
+
+                    {/* Full Day, Date & Time badge */}
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-primary/85 bg-primary/5 border border-primary/15 px-2 py-0.5 rounded-md w-fit">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      <span>{formatFullDayDateTime(notification.createdAt)}</span>
+                    </div>
+
+                    <p className="text-[13px] text-on-surface-variant/80 leading-relaxed font-medium">
                       {notification.message}
                     </p>
-                    <div className="flex items-center gap-2 pt-2">
+                    <div className="flex items-center gap-2 pt-1.5">
                       {!notification.isRead && (
                         <Button 
-                          onClick={() => markAsRead(notification._id)}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            markAsRead(notification._id)
+                          }}
                           size="sm" 
                           variant="outline" 
-                          className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 border-outline/15 text-on-surface hover:bg-surface-container-high transition-all"
+                          className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 border-outline/15 text-on-surface hover:bg-surface-container-high transition-all cursor-pointer"
                         >
                           <Check className="w-3 h-3 text-emerald-500" />
                           पढ़ लिया (Mark Read)
                         </Button>
                       )}
-                      <Link 
-                        href={getTargetLink(notification.targetType || notification.type, notification.targetId)}
-                        onClick={() => setIsOpen(false)}
+                      <Button 
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleOpenNotification(notification)
+                        }}
+                        size="sm" 
+                        variant="ghost" 
+                        className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 text-primary hover:bg-primary/10 transition-all cursor-pointer"
                       >
-                         <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          className="h-7 rounded-lg px-2.5 text-[11px] font-bold gap-1 text-primary hover:bg-primary/10 transition-all"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          देखें (View)
-                        </Button>
-                      </Link>
+                        <ExternalLink className="w-3 h-3" />
+                        देखें (View)
+                      </Button>
                     </div>
                   </div>
                   {!notification.isRead && (

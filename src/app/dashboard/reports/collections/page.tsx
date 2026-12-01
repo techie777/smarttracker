@@ -51,7 +51,7 @@ export default function CollectionReports() {
         VehicleRepository.getAll()
       ])
       
-      const fetchedRiders = Array.isArray(ridersData) ? ridersData.filter((u: any) => u.role === 'driver') : []
+      const fetchedRiders = Array.isArray(ridersData) ? ridersData.filter((u: any) => u.role === 'driver' || u.role === 'cab_vendor') : []
       setRiders(fetchedRiders)
       setVehicles(Array.isArray(vehiclesData) ? vehiclesData : [])
       

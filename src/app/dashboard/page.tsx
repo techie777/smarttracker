@@ -34,6 +34,11 @@ export default function DashboardPage() {
   const [drivers, setDrivers] = useState<any[]>([])
   const [dailyLogs, setDailyLogs] = useState<DailyLog[]>([])
   const [challans, setChallans] = useState<Challan[]>([])
+  const [dairyLogs, setDairyLogs] = useState<any[]>([])
+  const [familyDocsCount, setFamilyDocsCount] = useState<number>(0)
+  const [homeExpensesTotal, setHomeExpensesTotal] = useState<number>(0)
+  const [recipesCount, setRecipesCount] = useState<number>(0)
+  const [cardSpendsTotal, setCardSpendsTotal] = useState<number>(0)
   const [isLoading, setIsLoading] = useState(true)
   const [selectedProofLog, setSelectedProofLog] = useState<DailyLog | null>(null)
   
@@ -42,11 +47,16 @@ export default function DashboardPage() {
 
   const fetchDashboardData = useCallback(async () => {
     try {
-      const [vehRes, userRes, logsRes, challanRes] = await Promise.all([
+      const [vehRes, userRes, logsRes, challanRes, dairyRes, famDocsRes, famExpRes, recRes, spendRes] = await Promise.all([
         VehicleRepository.getAll(),
         RiderRepository.getAll(),
         DailyLogRepository.getAll(),
-        ChallanRepository.getAll()
+        ChallanRepository.getAll(),
+        fetch('/api/dairy').then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
+        fetch('/api/family/documents').then(r => r.ok ? r.json() : { documents: [] }).catch(() => ({ documents: [] })),
+        fetch('/api/family/expenses').then(r => r.ok ? r.json() : { logs: [] }).catch(() => ({ logs: [] })),
+        fetch('/api/recipes').then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/credit-cards/spends').then(r => r.ok ? r.json() : []).catch(() => [])
       ])
 
       const vehList = Array.isArray(vehRes) ? vehRes : []
@@ -58,6 +68,13 @@ export default function DashboardPage() {
       setDrivers(userList)
       setDailyLogs(logList)
       setChallans(chList)
+      setDairyLogs(Array.isArray(dairyRes?.logs) ? dairyRes.logs : [])
+      setFamilyDocsCount(Array.isArray(famDocsRes?.documents) ? famDocsRes.documents.length : 0)
+      const expLogs = Array.isArray(famExpRes?.logs) ? famExpRes.logs : []
+      setHomeExpensesTotal(expLogs.reduce((s: number, e: any) => s + (Number(e.total) || 0), 0))
+      setRecipesCount(Array.isArray(recRes) ? recRes.length : 0)
+      const spList = Array.isArray(spendRes) ? spendRes : []
+      setCardSpendsTotal(spList.reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0))
     } catch (err) {
       console.error('Failed to load fleet dashboard data:', err)
     } finally {
@@ -70,7 +87,7 @@ export default function DashboardPage() {
   }, [fetchDashboardData])
 
   // Live-Sync Registration
-  useSyncRegistry(fetchDashboardData, ['vehicles', 'users', 'daily-logs', 'challans'])
+  useSyncRegistry(fetchDashboardData, ['vehicles', 'users', 'daily-logs', 'daily_logs', 'challans', 'credit-card-spends', 'collections'])
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -81,18 +98,24 @@ export default function DashboardPage() {
   }
 
   // Active Core Fleet Analytics (Swift Dzire & Hyundai Aura)
+  const dzireVehicle = vehicles.find(v => v.registrationNumber?.toUpperCase().includes('MP09DS6685'))
+  const auraVehicle = vehicles.find(v => v.registrationNumber?.toUpperCase().includes('MP09BH7647'))
+  const dzireDriverName = dzireVehicle?.driver?.profile?.name || drivers.find(d => d._id?.toString() === dzireVehicle?.driverId?.toString())?.profile?.name || 'कोई ड्राइवर नहीं'
+  const auraDriverName = auraVehicle?.driver?.profile?.name || drivers.find(d => d._id?.toString() === auraVehicle?.driverId?.toString())?.profile?.name || 'कोई ड्राइवर नहीं'
+
   const dzireLog = dailyLogs.find(l => l.vehiclePlate?.toUpperCase().includes('MP09DS6685'))
   const auraLog = dailyLogs.find(l => l.vehiclePlate?.toUpperCase().includes('MP09BH7647'))
 
   const pendingChallans = challans.filter(c => c.status === 'pending')
   const totalPendingFines = pendingChallans.reduce((sum, c) => sum + (c.amount || 0), 0)
 
-  // Overall today's metrics
-  const todayKm = (dzireLog?.totalKm || 0) + (auraLog?.totalKm || 0)
-  const todayGross = (dzireLog?.earnings?.total || 0) + (auraLog?.earnings?.total || 0)
-  const todayExpenses = (dzireLog?.expenses?.total || 0) + (auraLog?.expenses?.total || 0)
-  const todayNet = (dzireLog?.netProfit || 0) + (auraLog?.netProfit || 0)
+  // Overall metrics from real logged shifts
+  const todayKm = dailyLogs.reduce((s, l) => s + (Number(l.totalKm) || 0), 0)
+  const todayGross = dailyLogs.reduce((s, l) => s + (Number(l.earnings?.total) || 0), 0)
+  const todayExpenses = dailyLogs.reduce((s, l) => s + (Number(l.expenses?.total) || 0), 0)
+  const todayNet = dailyLogs.reduce((s, l) => s + (Number(l.netProfit) || 0), 0)
   const avgProfitPerKm = todayKm > 0 ? (todayNet / todayKm).toFixed(2) : '0.00'
+  const latestDairy = dairyLogs[0] || null
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
@@ -243,11 +266,11 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">दैनिक दूध</span>
-                  <span className="font-black font-mono text-emerald-600 text-base">0 L</span>
+                  <span className="font-black font-mono text-emerald-600 text-base">{Number(latestDairy?.totalYield || latestDairy?.totalLiters || 0)} L</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">शुद्ध मुनाफा</span>
-                  <span className="font-black font-mono text-slate-900 dark:text-white text-base">₹0</span>
+                  <span className="font-black font-mono text-slate-900 dark:text-white text-base">{formatCurrency(Number(latestDairy?.netProfit || 0))}</span>
                 </div>
               </div>
 
@@ -280,8 +303,8 @@ export default function DashboardPage() {
 
               <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">दस्तावेज़ स्लॉट्स</span>
-                  <span className="font-black font-mono text-blue-600 text-base">13+ Records</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">दस्तावेज़ रिकॉर्ड</span>
+                  <span className="font-black font-mono text-blue-600 text-base">{familyDocsCount} Records</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">मेंबर्स</span>
@@ -318,8 +341,8 @@ export default function DashboardPage() {
 
               <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">मद श्रेणियां</span>
-                  <span className="font-black text-teal-600 text-base">6 श्रेणियां</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">कुल खर्च</span>
+                  <span className="font-black text-teal-600 text-base font-mono">{formatCurrency(homeExpensesTotal)}</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">भुगतान</span>
@@ -357,11 +380,11 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded border border-slate-200/80 dark:border-slate-800">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">सहेजी रेसिपीज</span>
-                  <span className="font-black text-amber-600 text-base font-mono">3 Recipes</span>
+                  <span className="font-black text-amber-600 text-base font-mono">{recipesCount} Recipes</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">टारगेट मार्जिन</span>
-                  <span className="font-black text-slate-900 dark:text-white text-base font-mono">65%</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">क्रेडिट कार्ड खर्च</span>
+                  <span className="font-black text-slate-900 dark:text-white text-base font-mono">{formatCurrency(cardSpendsTotal)}</span>
                 </div>
               </div>
 
@@ -502,7 +525,7 @@ export default function DashboardPage() {
                     <span className="font-black text-sm sm:text-base text-slate-900 dark:text-white">Maruti Swift Dzire</span>
                     <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 font-mono text-[10px] font-bold">MP09DS6685</Badge>
                   </div>
-                  <span className="text-xs text-slate-400 font-medium">चालक: विनय डोबरे</span>
+                  <span className="text-xs text-slate-400 font-medium">चालक: {dzireDriverName}</span>
                 </div>
                 <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
                   ● ऑन ड्यूटी
@@ -542,7 +565,7 @@ export default function DashboardPage() {
                     <span className="font-black text-sm sm:text-base text-slate-900 dark:text-white">Hyundai Aura</span>
                     <Badge className="bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 font-mono text-[10px] font-bold">MP09BH7647</Badge>
                   </div>
-                  <span className="text-xs text-slate-400 font-medium">चालक: आर्यन वर्नेकर</span>
+                  <span className="text-xs text-slate-400 font-medium">चालक: {auraDriverName}</span>
                 </div>
                 <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
                   ● ऑन ड्यूटी

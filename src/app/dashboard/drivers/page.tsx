@@ -106,12 +106,17 @@ function DriversContent() {
   }, [])
 
   useEffect(() => {
+    const idParam = searchParams?.get('id')
+    if (idParam) {
+      router.replace(`/dashboard/drivers/${idParam}`)
+      return
+    }
     fetchDrivers()
 
     if (searchParams?.get('add') === 'true') {
       setShowAddDialog(true)
     }
-  }, [searchParams, fetchDrivers])
+  }, [searchParams, fetchDrivers, router])
 
   // SENIOR FIX: Live-Sync Registration
   useSyncRegistry(fetchDrivers, ['users', 'drivers'])

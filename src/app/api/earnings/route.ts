@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { ObjectId } from 'mongodb'
 import { createAdminNotification } from '@/lib/notifications'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session || session.user.role !== 'driver') {
+    if (!session || !['driver', 'cab_vendor'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -36,13 +37,15 @@ export async function POST(request: NextRequest) {
     const db = client.db('smarttracker')
     const userId = new ObjectId(session.user.id)
 
-    const earningDate = date ? new Date(date) : new Date()
-    // Reset time to midnight for consistent date-based lookup
-    earningDate.setHours(0, 0, 0, 0)
+    const dateStr = (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date))
+      ? date.slice(0, 10)
+      : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    const earningDate = new Date(`${dateStr}T00:00:00.000Z`)
 
     const earningRecord = {
       driverId: userId,
       date: earningDate,
+      dateStr,
       platforms: {
         uber: Number(uber) || 0,
         ola: Number(ola) || 0,
@@ -70,11 +73,11 @@ export async function POST(request: NextRequest) {
       type: 'daily_log',
       priority: 'medium',
       title: `📊 प्लेटफार्म कमाई दर्ज: ${dName}`,
-      message: `${dName} ने तारीख ${earningDate.toISOString().split('T')[0]} की कमाई ₹${earningRecord.total.toLocaleString('en-IN')} (Ola/Uber/Rapido) दर्ज की।`,
+      message: `${dName} ने तारीख ${formatDateDDMMYYYY(dateStr)} की कमाई ₹${earningRecord.total.toLocaleString('en-IN')} (Ola/Uber/Rapido) दर्ज की।`,
       targetId: session.user.id,
       targetType: 'daily_log',
       vendorName: dName,
-      vendorRole: 'driver'
+      vendorRole: 'cab_vendor'
     })
 
     return NextResponse.json({ message: 'Earnings submitted successfully', data: earningRecord })

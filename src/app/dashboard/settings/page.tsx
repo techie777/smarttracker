@@ -107,7 +107,7 @@ export default function SettingsPage() {
       const isUsersDemo = usersRes.headers.get('X-Is-Demo-Data') === 'true'
       const isVehiclesDemo = vehiclesRes.headers.get('X-Is-Demo-Data') === 'true'
       
-      const serverDrivers = Array.isArray(usersData) ? usersData.filter((user: any) => user.role === 'driver') : []
+      const serverDrivers = Array.isArray(usersData) ? usersData.filter((user: any) => user.role === 'driver' || user.role === 'cab_vendor') : []
       const mergedDrivers = mergeWithMock('drivers', serverDrivers, isUsersDemo)
       const mergedVehicles = mergeWithMock('vehicles', vehiclesData, isVehiclesDemo)
       

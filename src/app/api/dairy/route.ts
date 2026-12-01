@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { createAdminNotification } from '@/lib/notifications'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET() {
   try {
@@ -47,16 +49,19 @@ export async function POST(req: Request) {
     )
 
     // Notify Admin about dairy vendor daily entry
+    const formattedDate = formatDateDDMMYYYY(updateData.date)
     await createAdminNotification({
       type: 'dairy',
       priority: 'medium',
-      title: `🥛 डेयरी फार्म दैनिक अपडेट (${updateData.date})`,
-      message: `${updateData.loggedBy || 'सौरभ सिंह परमार'} ने ${updateData.date} का डेयरी बहीखाता अपडेट किया: दूध ${updateData.totalLiters || 0} L, कुल बिक्री ₹${(Number(updateData.grossRevenue) || 0).toLocaleString('en-IN')}, चारा/खर्च ₹${(Number(updateData.totalExpense) || 0).toLocaleString('en-IN')}, शुद्ध लाभ ₹${(Number(updateData.netProfit) || 0).toLocaleString('en-IN')} (50% शेयर ₹${(Number(updateData.myShare50) || 0).toLocaleString('en-IN')})।`,
+      title: `🥛 डेयरी फार्म दैनिक अपडेट (${formattedDate})`,
+      message: `${updateData.loggedBy || 'सौरभ सिंह परमार'} ने ${formattedDate} का डेयरी बहीखाता अपडेट किया: दूध ${updateData.totalLiters || 0} L, कुल बिक्री ₹${(Number(updateData.grossRevenue) || 0).toLocaleString('en-IN')}, चारा/खर्च ₹${(Number(updateData.totalExpense) || 0).toLocaleString('en-IN')}, शुद्ध लाभ ₹${(Number(updateData.netProfit) || 0).toLocaleString('en-IN')} (50% शेयर ₹${(Number(updateData.myShare50) || 0).toLocaleString('en-IN')})।`,
       targetId: updateData.date,
       targetType: 'dairy',
       vendorName: updateData.loggedBy || 'सौरभ सिंह परमार',
       vendorRole: 'milk_vendor'
     })
+
+    await SyncPulse.bump()
 
     return NextResponse.json({ success: true, log: updateData })
   } catch (error: any) {

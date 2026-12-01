@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
-import { ObjectId } from 'mongodb'
 import { SyncPulse } from '@/lib/sync-pulse'
 import { createAdminNotification } from '@/lib/notifications'
+import { formatDateDDMMYYYY, formatFullDayDateTime } from '@/lib/date-format'
 
 export async function GET(request: Request) {
   try {
@@ -59,8 +59,10 @@ export async function GET(request: Request) {
       const riderId = searchParams.get('riderId')
       const dateParam = searchParams.get('date') || new Date().toISOString().split('T')[0]
 
-      // Fetch all active drivers
-      const drivers = await db.collection('users').find({ role: 'driver' }).toArray()
+      // Fetch all active drivers / cab_vendors
+      const drivers = await db.collection('users').find({
+        role: { $in: ['driver', 'cab_vendor'] }
+      }).toArray()
       
       // Fetch existing collections for this date
       const existingCollections = await db.collection('collections').find({ date: dateParam }).toArray()
@@ -80,9 +82,7 @@ export async function GET(request: Request) {
           }
         })
 
-      return NextResponse.json(merged, {
-        headers: { 'X-Is-Demo-Data': 'true' }
-      })
+      return NextResponse.json(merged)
     } catch (fallbackError) {
       console.error('Final fallback failure:', fallbackError)
       return NextResponse.json([])
@@ -103,28 +103,26 @@ export async function POST(request: Request) {
       { upsert: true }
     )
 
-    // Log the payment as a system notification
+    // Log the earning/payment as a system notification
     if (body.status === 'paid' || body.status === 'partial' || body.status === 'pending') {
+      const formattedDate = formatDateDDMMYYYY(body.date) || 'आज'
+      const timestampLabel = formatFullDayDateTime(new Date())
       await createAdminNotification({
         type: 'payment',
         priority: body.status === 'paid' ? 'medium' : 'high',
-        title: `💰 दैनिक किराया अपडेट: ${body.riderName || 'चालक'}`,
-        message: `${body.riderName || 'चालक'} ने तारीख ${body.date || 'आज'} का किराया ₹${body.amount || 0} (${body.status === 'paid' ? 'जमा (PAID)' : body.status === 'partial' ? 'आंशिक भुगतान' : 'बाकी (PENDING)'}) अपडेट किया।`,
+        title: `💰 दैनिक कमाई अपडेट: ${body.riderName || 'चालक'}`,
+        message: `${body.riderName || 'चालक'} ने तारीख ${formattedDate} की दैनिक कमाई ₹${body.amount || 0} (${body.status === 'paid' ? 'जमा (PAID)' : body.status === 'partial' ? 'आंशिक भुगतान' : 'बाकी (PENDING)'}) दर्ज की [${timestampLabel}]।`,
         targetId: body.riderId || '',
-        targetType: 'rider',
+        targetType: 'daily_log',
         vendorName: body.riderName || 'चालक',
-        vendorRole: 'driver'
+        vendorRole: 'cab_vendor'
       })
     }
 
     await SyncPulse.bump()
     return NextResponse.json({ success: true, id: result.upsertedId || 'existing' })
   } catch (error) {
-    console.error('Collections POST error, using mock fallback:', error)
-    return NextResponse.json({ 
-      success: true, 
-      _id: `mock-${Date.now()}`, 
-      ...(body || {}) 
-    }, { status: 201 })
+    console.error('Collections POST error:', error)
+    return NextResponse.json({ error: 'Failed to save collection' }, { status: 500 })
   }
 }

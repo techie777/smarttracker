@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { ObjectId } from 'mongodb'
-import { demoChallans } from '@/lib/demo-mode'
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,22 +23,8 @@ export async function GET(request: NextRequest) {
     const challans = await db.collection('challans').find(query).sort({ date: -1, createdAt: -1 }).toArray()
     return NextResponse.json(challans)
   } catch (error) {
-    console.log('Database error on challans GET, using demo fallback:', error)
-    const { searchParams } = new URL(request.url)
-    const vehiclePlate = searchParams.get('vehiclePlate')
-    const status = searchParams.get('status')
-
-    let filtered = demoChallans
-    if (vehiclePlate && vehiclePlate !== 'all') {
-      filtered = filtered.filter(c => c.vehiclePlate.toLowerCase() === vehiclePlate.toLowerCase())
-    }
-    if (status && status !== 'all') {
-      filtered = filtered.filter(c => c.status === status)
-    }
-
-    return NextResponse.json(filtered, {
-      headers: { 'X-Is-Demo-Data': 'true' }
-    })
+    console.error('Database error on challans GET:', error)
+    return NextResponse.json([], { status: 500 })
   }
 }
 

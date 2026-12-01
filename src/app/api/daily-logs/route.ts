@@ -3,8 +3,9 @@ import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { ObjectId } from 'mongodb'
-import { demoDailyLogs } from '@/lib/demo-mode'
 import { createAdminNotification } from '@/lib/notifications'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,16 +36,8 @@ export async function GET(request: NextRequest) {
     const logs = await db.collection('daily_logs').find(query).sort({ date: -1, createdAt: -1 }).toArray()
     return NextResponse.json(logs)
   } catch (error) {
-    console.log('Database error on daily_logs GET, using demo fallback:', error)
-    const { searchParams } = new URL(request.url)
-    const vehiclePlate = searchParams.get('vehiclePlate')
-    let filtered = demoDailyLogs
-    if (vehiclePlate && vehiclePlate !== 'all') {
-      filtered = filtered.filter(l => l.vehiclePlate.toLowerCase() === vehiclePlate.toLowerCase())
-    }
-    return NextResponse.json(filtered, {
-      headers: { 'X-Is-Demo-Data': 'true' }
-    })
+    console.error('Database error on daily_logs GET:', error)
+    return NextResponse.json([], { status: 500 })
   }
 }
 
@@ -167,44 +160,40 @@ export async function POST(request: NextRequest) {
       )
 
       // Notify Admin in real-time
+      const formattedDate = formatDateDDMMYYYY(logRecord.date)
       if (isOffDuty) {
         await createAdminNotification({
           type: 'daily_log',
           priority: 'low',
           title: `🏖️ छुट्टी / काम बंद दर्ज: ${logRecord.driverName}`,
-          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${logRecord.date} को छुट्टी / काम बंद (Holiday / Off Duty) दर्ज किया। ${offDutyReason ? `कारण: ${offDutyReason}` : ''}`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} को छुट्टी / काम बंद (Holiday / Off Duty) दर्ज किया। ${offDutyReason ? `कारण: ${offDutyReason}` : ''}`,
           targetId: logRecord.vehiclePlate,
           targetType: 'daily_log',
           vendorName: logRecord.driverName,
-          vendorRole: 'driver'
+          vendorRole: 'cab_vendor'
         })
       } else {
         await createAdminNotification({
           type: 'daily_log',
           priority: 'medium',
           title: `🚖 दैनिक शिफ्ट डेटा दर्ज: ${logRecord.driverName}`,
-          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${logRecord.date} का शिफ्ट डाटा दर्ज किया: ${logRecord.totalKm} KM रन, कमाई ₹${totalEarnings.toLocaleString('en-IN')}, खर्च ₹${totalExpenses.toLocaleString('en-IN')}, शुद्ध लाभ ₹${netProfit.toLocaleString('en-IN')}।`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} का शिफ्ट डाटा दर्ज किया: ${logRecord.totalKm} KM रन, कमाई ₹${totalEarnings.toLocaleString('en-IN')}, खर्च ₹${totalExpenses.toLocaleString('en-IN')}, शुद्ध लाभ ₹${netProfit.toLocaleString('en-IN')}।`,
           targetId: logRecord.vehiclePlate,
           targetType: 'daily_log',
           vendorName: logRecord.driverName,
-          vendorRole: 'driver'
+          vendorRole: 'cab_vendor'
         })
       }
+
+      await SyncPulse.bump()
 
       return NextResponse.json({
         message: 'Daily log saved successfully',
         data: result || { ...logRecord, _id: new ObjectId().toString() }
       })
     } catch (dbError) {
-      console.log('Database write failed, returning local mock response:', dbError)
-      return NextResponse.json({
-        message: 'Saved in offline registry',
-        data: {
-          ...logRecord,
-          _id: 'local_log_' + Date.now(),
-          createdAt: new Date().toISOString()
-        }
-      })
+      console.error('Database write failed for daily_logs:', dbError)
+      return NextResponse.json({ error: 'Failed to save daily log to database' }, { status: 500 })
     }
   } catch (error) {
     console.error('Error submitting daily log:', error)

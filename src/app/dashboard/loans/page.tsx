@@ -115,7 +115,7 @@ function LoansContent() {
       const response = await fetch('/api/users')
       const data = await response.json()
       const isDemo = response.headers.get('X-Is-Demo-Data') === 'true'
-      const serverDrivers = data.filter((user: any) => user.role === 'driver')
+      const serverDrivers = data.filter((user: any) => user.role === 'driver' || user.role === 'cab_vendor')
       setDrivers(mergeWithMock('drivers', serverDrivers, isDemo))
     } catch (error) {
       console.error('Failed to fetch drivers:', error)

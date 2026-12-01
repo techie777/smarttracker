@@ -240,33 +240,8 @@ export default function DriverPage() {
   const [driverData, setDriverData] = useState<any>(null)
   const [viewDate, setViewDate] = useState<Date>(new Date())
 
-  // Vehicle Service Book Records
-  const [serviceRecords, setServiceRecords] = useState<any[]>([
-    {
-      id: 'srv-1',
-      date: '2026-10-15',
-      serviceKm: 70000,
-      workDone: 'फुल जनरल सर्विस: 5W-30 सिंथेटिक इंजन ऑइल, ऑइल फ़िल्टर, कूलेंट टॉप-अप, ब्रेक पैड चेक व व्हील एलाइनमेंट',
-      nextServiceKm: 80000,
-      nextServiceDate: '2027-04-15',
-      serviceStationName: 'मारुति सुजुकी अधिकृत वर्कशॉप (राधा मोटर्स, इंदौर)',
-      serviceStationPhone: '+91 98260 55443',
-      cost: 3450,
-      notes: 'गाड़ी स्मूथ चल रही है, सस्पेंशन कंडीशन A1'
-    },
-    {
-      id: 'srv-2',
-      date: '2026-05-20',
-      serviceKm: 60000,
-      workDone: 'मेजर 60,000 KM सर्विस: इंजन ऑइल, 4x स्पार्क प्लग, गियर ऑइल, एयर फ़िल्टर व केबिन AC फ़िल्टर चेंज',
-      nextServiceKm: 70000,
-      nextServiceDate: '2026-10-20',
-      serviceStationName: 'राधा मोटर्स सर्विस हब, इंदौर',
-      serviceStationPhone: '+91 98260 55443',
-      cost: 5800,
-      notes: 'माइलेज व पिकअप टेस्ट सफल'
-    }
-  ])
+  // Vehicle Service Book Records (Real DB data only, zero dummy records)
+  const [serviceRecords, setServiceRecords] = useState<any[]>([])
   const [showAddServiceModal, setShowAddServiceModal] = useState(false)
   const [newServiceForm, setNewServiceForm] = useState({
     date: format(new Date(), 'yyyy-MM-dd'),
@@ -341,12 +316,18 @@ export default function DriverPage() {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('smarttracker_service_stats_v2')
-        if (saved) return JSON.parse(saved)
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          // Clear old dummy default 72640 / 70000 if untouched
+          if (parsed.currentReading !== 72640 || parsed.lastServiceKm !== 70000) {
+            return parsed
+          }
+        }
       } catch {}
     }
     return {
-      currentReading: 72640,
-      lastServiceKm: 70000,
+      currentReading: 0,
+      lastServiceKm: 0,
       serviceInterval: 10000
     }
   })
@@ -605,22 +586,22 @@ export default function DriverPage() {
     }
   }, [session?.user, fetchDriverData])
 
-  // Fetch Card Spends from MongoDB API
+  // Fetch Card Spends & Service Records from MongoDB API
   const fetchCardSpends = useCallback(async () => {
     try {
       const res = await fetch('/api/credit-cards/spends')
       if (res.ok) {
         const data = await res.json()
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           const isJitendra = (session?.user as any)?.username === 'jitendra'
-          const myName = isJitendra ? 'Jitendra Goswami' : 'Vinay Dobre'
+          const myName = isJitendra ? 'Jitendra' : 'Vinay'
           const mySpends = data.filter((s: any) => 
-            !s.driverName || s.driverName.toLowerCase().includes(myName.toLowerCase().split(' ')[0]) || s.driverId === session?.user?.id
+            s.driverId === session?.user?.id ||
+            (s.driverName && s.driverName.toLowerCase().includes(myName.toLowerCase()))
           )
-          const finalSpends = mySpends.length > 0 ? mySpends : data
-          setCardSpends(finalSpends)
+          setCardSpends(mySpends)
           if (typeof window !== 'undefined') {
-            localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(finalSpends))
+            localStorage.setItem('smarttracker_driver_card_spends_v2', JSON.stringify(mySpends))
           }
         }
       }
@@ -629,14 +610,35 @@ export default function DriverPage() {
     }
   }, [session?.user?.id, (session?.user as any)?.username])
 
+  const fetchServiceRecords = useCallback(async () => {
+    try {
+      const res = await fetch('/api/service-records')
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data)) {
+          const vPlate = driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg
+          const myRecords = data.filter((r: any) =>
+            r.driverId === session?.user?.id ||
+            (vPlate && r.vehiclePlate?.toUpperCase() === vPlate.toUpperCase())
+          )
+          setServiceRecords(myRecords)
+        }
+      }
+    } catch (e) {
+      console.error('Failed to fetch service records:', e)
+    }
+  }, [session?.user?.id, driverData?.vehicle?.registrationNumber, session?.user?.assignedVehicleReg])
+
   useEffect(() => {
     fetchCardSpends()
-  }, [fetchCardSpends])
+    fetchServiceRecords()
+  }, [fetchCardSpends, fetchServiceRecords])
 
   const handleLiveSync = useCallback(() => {
     fetchDriverData()
     fetchCardSpends()
-  }, [fetchDriverData, fetchCardSpends])
+    fetchServiceRecords()
+  }, [fetchDriverData, fetchCardSpends, fetchServiceRecords])
 
   // SENIOR FIX: Live-Sync Registration
   useSyncRegistry(handleLiveSync, ['vehicles', 'loans', 'users', 'drivers', 'earnings', 'daily-logs', 'challans', 'credit-card-spends', 'credit-cards'])
@@ -918,30 +920,23 @@ export default function DriverPage() {
         const numAmount = Number(amount);
         const shiftTarget = 2000;
 
-        // SENIOR FIX: Update or create daily shift log so target calculations reflect immediately
+        // Optimistic UI update while backend persists atomically across earnings, collections & daily_logs
         const existingLogs = [...(driverData?.dailyLogs || [])];
         const logIdx = existingLogs.findIndex((l: any) => l.date === paymentDate || (l.date && l.date.startsWith(paymentDate)));
-        
-        let updatedLog: any = null;
         if (logIdx !== -1) {
-          updatedLog = {
+          existingLogs[logIdx] = {
             ...existingLogs[logIdx],
-            earnings: {
-              ...(existingLogs[logIdx].earnings || {}),
-              total: numAmount,
-              offline: numAmount
-            },
+            earnings: { ...(existingLogs[logIdx].earnings || {}), total: numAmount, offline: numAmount },
             dailyTarget: shiftTarget,
             targetAchieved: numAmount >= shiftTarget
           };
-          existingLogs[logIdx] = updatedLog;
         } else {
-          updatedLog = {
+          existingLogs.push({
             _id: 'shift_' + paymentDate,
             vehiclePlate: driverData?.vehicle?.registrationNumber || 'MP09DS6685',
             vehicleModel: driverData?.vehicle?.model ? `${driverData.vehicle.make || ''} ${driverData.vehicle.model}`.trim() : 'Swift Dzire',
-            driverId: session?.user?.id || 'vinay_id',
-            driverName: driverData?.profile?.name || session?.user?.name || 'Driver',
+            driverId: session?.user?.id || '',
+            driverName: driverData?.profile?.profile?.name || driverData?.profile?.name || session?.user?.name || 'Driver',
             date: paymentDate,
             startKm: 0,
             endKm: 0,
@@ -953,43 +948,18 @@ export default function DriverPage() {
             dailyTarget: shiftTarget,
             targetAchieved: numAmount >= shiftTarget,
             status: 'submitted'
-          };
-          existingLogs.push(updatedLog);
+          });
         }
 
-        if (updatedLog) {
-          try {
-            await DailyLogRepository.save(updatedLog);
-          } catch (e) {
-            console.warn("DailyLogRepository save warning:", e);
-          }
-        }
-
-        // Create earning record
         const mockData = {
           _id: 'local_' + paymentDate,
-          driverId: session?.user?.id || 'demo-rider',
-          date: new Date(date),
+          driverId: session?.user?.id || '',
+          date: new Date(`${paymentDate}T00:00:00.000Z`),
           amount: numAmount,
           status: 'paid',
           type: 'daily_earning'
         };
 
-        const collectionData = {
-          _id: 'coll_' + paymentDate + '_' + (session?.user?.id || 'demo'),
-          riderId: session?.user?.id || 'demo-rider',
-          riderName: driverData?.profile?.name || session?.user?.name || 'Driver',
-          amount: numAmount,
-          date: paymentDate,
-          status: 'paid',
-          updatedAt: new Date()
-        };
-
-        await Promise.all([
-          EarningRepository.save(mockData),
-          CollectionRepository.save(collectionData)
-        ]);
-        
         setDriverData((prev: any) => {
           if (!prev) return prev;
           const newEarnings = [...(prev.earnings || [])];
@@ -997,7 +967,6 @@ export default function DriverPage() {
             const eDate = e.date instanceof Date ? e.date : new Date(e.date);
             return format(eDate, 'yyyy-MM-dd') === paymentDate;
           });
-          
           if (existingIdx !== -1) {
             newEarnings[existingIdx] = { ...newEarnings[existingIdx], ...mockData };
           } else {
@@ -1019,11 +988,9 @@ export default function DriverPage() {
         })
 
         if (res.ok) { 
-            const data = await res.json()
-            saveMockRecord('earnings', data.data)
             await fetchDriverData()
         } else {
-            console.warn("Server sync skipped, using local registry.");
+            console.warn("Server sync failed for inline daily earning.");
         }
     } catch (e) { 
         console.error("Local sync active", e);
@@ -1065,7 +1032,8 @@ export default function DriverPage() {
       // SENIOR FIX: Only take the MOST RECENT entry for each date to prevent summing errors
       const earnings = (driverData?.earnings || [])
         .filter((e: any) => {
-            if (!e.date) return false;
+            if (!e.date && !e.dateStr) return false;
+            if (e.dateStr) return e.dateStr === dateStr;
             const eDate = e.date instanceof Date ? e.date : new Date(e.date)
             const eDateStr = format(eDate, 'yyyy-MM-dd')
             return eDateStr === dateStr || e.date === dateStr || isSameDay(eDate, date)
@@ -2524,7 +2492,13 @@ export default function DriverPage() {
                 <span>अगली सर्विस: <strong>{Number(record.nextServiceKm).toLocaleString('en-IN')} KM</strong> {record.nextServiceDate ? `(${format(parseISO(record.nextServiceDate), 'dd MMM yyyy')})` : ''}</span>
               </div>
               <button
-                onClick={() => setServiceRecords(prev => prev.filter(r => r.id !== record.id))}
+                onClick={async () => {
+                  const recId = record._id || record.id
+                  setServiceRecords(prev => prev.filter(r => (r._id || r.id) !== recId))
+                  if (recId) {
+                    try { await fetch(`/api/service-records?id=${recId}`, { method: 'DELETE' }) } catch {}
+                  }
+                }}
                 className="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1 hover:underline cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> रिकॉर्ड हटाएं
@@ -3339,12 +3313,15 @@ export default function DriverPage() {
               </Button>
             </div>
 
-            <form onSubmit={(e) => {
+            <form onSubmit={async (e) => {
               e.preventDefault();
               if (!newServiceForm.serviceKm || !newServiceForm.workDone) return;
-              const newRec = {
-                id: 'srv-' + Date.now(),
+              const payload = {
                 date: newServiceForm.date,
+                vehiclePlate: driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685',
+                vehicleModel: driverData?.vehicle?.model ? `${driverData.vehicle.make || ''} ${driverData.vehicle.model}`.trim() : '',
+                driverName: driverData?.profile?.profile?.name || session?.user?.name || 'Driver',
+                driverId: session?.user?.id || '',
                 serviceKm: Number(newServiceForm.serviceKm),
                 workDone: newServiceForm.workDone,
                 nextServiceKm: Number(newServiceForm.nextServiceKm) || (Number(newServiceForm.serviceKm) + 10000),
@@ -3354,8 +3331,20 @@ export default function DriverPage() {
                 cost: Number(newServiceForm.cost) || 0,
                 notes: newServiceForm.notes || ''
               };
-              setServiceRecords(prev => [newRec, ...prev]);
               setShowAddServiceModal(false);
+              try {
+                const res = await fetch('/api/service-records', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                  const saved = await res.json();
+                  setServiceRecords(prev => [saved, ...prev]);
+                }
+              } catch (err) {
+                console.error('Failed to save service record:', err);
+              }
               setNewServiceForm({
                 date: format(new Date(), 'yyyy-MM-dd'),
                 serviceKm: '',

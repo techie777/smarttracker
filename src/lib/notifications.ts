@@ -2,12 +2,12 @@ import clientPromise from '@/lib/db'
 import { SyncPulse } from '@/lib/sync-pulse'
 
 export interface CreateAdminNotificationParams {
-  type: 'daily_log' | 'dairy' | 'expense' | 'payment' | 'arrears' | 'expiry' | 'system'
+  type: 'daily_log' | 'dairy' | 'expense' | 'payment' | 'arrears' | 'expiry' | 'system' | 'service_book'
   priority?: 'low' | 'medium' | 'high'
   title: string
   message: string
   targetId?: string
-  targetType?: 'rider' | 'vehicle' | 'document' | 'daily_log' | 'dairy' | 'expense'
+  targetType?: 'rider' | 'vehicle' | 'document' | 'daily_log' | 'dairy' | 'expense' | 'credit_card' | 'service_book'
   vendorName?: string
   vendorRole?: string
 }

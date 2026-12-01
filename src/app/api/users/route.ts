@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import bcrypt from 'bcryptjs'
-import { demoUsers } from '@/lib/demo-mode'
 import { SyncPulse } from '@/lib/sync-pulse'
-import { generateMockId } from '@/lib/mock-id'
 
 export async function GET() {
   try {
@@ -17,11 +15,8 @@ export async function GET() {
     
     return NextResponse.json(users)
   } catch (error) {
-    // Return demo data if database is not available
-    console.log('Database not available, returning demo data')
-    return NextResponse.json(demoUsers, {
-      headers: { 'X-Is-Demo-Data': 'true' }
-    })
+    console.error('Database error on users GET:', error)
+    return NextResponse.json([], { status: 500 })
   }
 }
 
@@ -71,14 +66,11 @@ export async function POST(request: NextRequest) {
       
       return NextResponse.json(userWithoutPassword, { status: 201 })
     } catch (dbError) {
-      console.log('Database insertion failed, returning mock success')
-      return NextResponse.json({
-        _id: generateMockId(username),
-        username,
-        role,
-        profile: profile || {},
-        createdAt: new Date().toISOString()
-      }, { status: 201 })
+      console.error('Database insertion failed for user:', dbError)
+      return NextResponse.json(
+        { error: 'Failed to create user in database' },
+        { status: 500 }
+      )
     }
   } catch (error) {
     console.error('Create user error:', error)

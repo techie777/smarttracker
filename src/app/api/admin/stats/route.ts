@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
       db.collection('loans').aggregate([
         { $group: { _id: null, total: { $sum: "$remainingBalance" } } }
       ]).toArray(),
-      db.collection('users').countDocuments({ role: 'driver' }),
+      db.collection('users').countDocuments({ role: { $in: ['driver', 'cab_vendor'] } }),
       db.collection('documents').countDocuments({})
     ])
 

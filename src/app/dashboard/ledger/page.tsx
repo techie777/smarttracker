@@ -52,7 +52,7 @@ function LedgerContent() {
       ])
 
       const reconciledLoans = loans.map(l => reconcileLoan(l))
-      const drivers = riders.filter((u: any) => u.role === 'driver')
+      const drivers = riders.filter((u: any) => u.role === 'driver' || u.role === 'cab_vendor')
 
       // Calculate Global Stats
       let totalRev = earnings.reduce((sum: number, e: any) => sum + (Number(e.amount) || Number(e.total) || 0), 0)

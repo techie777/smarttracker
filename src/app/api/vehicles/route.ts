@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { ObjectId } from 'mongodb'
 import { safeObjectId } from '@/lib/db-utils'
-import { demoVehicles } from '@/lib/demo-mode'
 import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET() {
@@ -34,11 +32,8 @@ export async function GET() {
     
     return NextResponse.json(vehicles)
   } catch (error) {
-    // Return demo data if database is not available
-    console.log('Database not available, returning demo data')
-    return NextResponse.json(demoVehicles, {
-      headers: { 'X-Is-Demo-Data': 'true' }
-    })
+    console.error('Database error on vehicles GET:', error)
+    return NextResponse.json([], { status: 500 })
   }
 }
 

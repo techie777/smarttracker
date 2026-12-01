@@ -153,6 +153,16 @@ function VehiclesContent() {
     }
   }, [searchParams, fetchVehicles, fetchDrivers])
 
+  useEffect(() => {
+    const idParam = searchParams?.get('id')
+    if (idParam && vehicles.length > 0 && !showProfileSheet) {
+      const target = vehicles.find(v => v._id === idParam || v.registrationNumber === idParam)
+      if (target) {
+        openVehicleProfile(target)
+      }
+    }
+  }, [searchParams, vehicles, showProfileSheet])
+
   const syncAll = useCallback(() => {
     fetchVehicles()
     fetchDrivers()

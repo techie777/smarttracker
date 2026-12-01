@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { demoDocuments } from '@/lib/demo-mode'
 import { SyncPulse } from '@/lib/sync-pulse'
 
 export async function GET() {
@@ -17,11 +16,8 @@ export async function GET() {
     
     return NextResponse.json(documents)
   } catch (error) {
-    // Return demo data if database is not available
-    console.log('Database not available, returning demo data')
-    return NextResponse.json(demoDocuments, {
-      headers: { 'X-Is-Demo-Data': 'true' }
-    })
+    console.error('Database error on documents GET:', error)
+    return NextResponse.json([], { status: 500 })
   }
 }
 

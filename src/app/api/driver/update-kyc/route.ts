@@ -7,7 +7,7 @@ import { safeObjectId } from '@/lib/db-utils'
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session || session.user.role !== 'driver') {
+    if (!session || !['driver', 'cab_vendor'].includes(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 

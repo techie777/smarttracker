@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import clientPromise from '@/lib/db'
 import { createAdminNotification } from '@/lib/notifications'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { SyncPulse } from '@/lib/sync-pulse'
 
 export const dynamic = 'force-dynamic'
 
@@ -100,16 +102,19 @@ export async function POST(req: Request) {
     )
 
     // Notify Admin about home expense update
+    const formattedDate = formatDateDDMMYYYY(updateData.date)
     await createAdminNotification({
       type: 'expense',
       priority: 'low',
-      title: `🏠 घरेलू खर्च दर्ज: ${updateData.date}`,
-      message: `${updateData.loggedBy || 'सदस्य'} ने ${updateData.date} का घरेलू खर्च ₹${updateData.total.toLocaleString('en-IN')} (${updateData.paymentMode}) दर्ज किया।`,
+      title: `🏠 घरेलू खर्च दर्ज: ${formattedDate}`,
+      message: `${updateData.loggedBy || 'सदस्य'} ने ${formattedDate} का घरेलू खर्च ₹${updateData.total.toLocaleString('en-IN')} (${updateData.paymentMode}) दर्ज किया।`,
       targetId: updateData.date,
       targetType: 'expense',
       vendorName: updateData.loggedBy || 'सदस्य',
       vendorRole: 'family'
     })
+
+    await SyncPulse.bump()
 
     return NextResponse.json({ success: true, log: updateData })
   } catch (error: any) {

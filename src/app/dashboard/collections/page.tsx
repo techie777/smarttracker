@@ -22,7 +22,7 @@ function CollectionsContent() {
         EarningRepository.getAll()
       ])
 
-      const drivers = riders.filter((u: any) => u.role === 'driver')
+      const drivers = riders.filter((u: any) => u.role === 'driver' || u.role === 'cab_vendor')
       setData({ riders: drivers, earnings })
     } catch (error) {
       console.error('Collections Data Fetch Failed:', error)

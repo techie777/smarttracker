@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -56,151 +57,42 @@ import { useSyncRegistry } from '@/hooks/use-sync'
 import { cn } from '@/lib/utils'
 
 export default function DailyLogsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs font-bold text-slate-400">Loading Shift Logs...</div>}>
+      <DailyLogsContent />
+    </Suspense>
+  )
+}
+
+function DailyLogsContent() {
+  const searchParams = useSearchParams()
   const [logs, setLogs] = useState<DailyLog[]>([])
   const [vehicles, setVehicles] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedVehicle, setSelectedVehicle] = useState('all')
   const [selectedDateFilter, setSelectedDateFilter] = useState('')
-  const [activeTab, setActiveTab] = useState<'dailyRuns' | 'serviceBook' | 'creditCardSpends'>('dailyRuns')
+  const initialTab = searchParams?.get('tab')
+  const [activeTab, setActiveTab] = useState<'dailyRuns' | 'serviceBook' | 'creditCardSpends'>(
+    initialTab === 'serviceBook' || initialTab === 'creditCardSpends' ? initialTab : 'dailyRuns'
+  )
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly' | 'monthly' | 'all'>('all')
+
+  useEffect(() => {
+    const t = searchParams?.get('tab')
+    if (t === 'serviceBook' || t === 'creditCardSpends' || t === 'dailyRuns') {
+      setActiveTab(t)
+    }
+  }, [searchParams])
 
   // New Modals for Service Book and Credit Card Spends
   const [showAddServiceModal, setShowAddServiceModal] = useState(false)
   const [showAddCardSpendModal, setShowAddCardSpendModal] = useState(false)
 
-  // Service records state (Synced with driver portal localStorage)
-  const [serviceRecords, setServiceRecords] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('smarttracker_driver_service_records')
-        if (saved) return JSON.parse(saved)
-      } catch {}
-    }
-    return [
-      {
-        id: 'srv-1',
-        date: '2026-11-20',
-        vehiclePlate: 'MP09BH7647',
-        vehicleModel: 'Hyundai Aura',
-        driverName: 'Jitendra Goswami',
-        serviceKm: 54000,
-        workDone: 'CNG किट ट्यूनिंग, थ्रॉटल बॉडी क्लीनिंग, 5W-30 सिंथेटिक ऑइल व ऑइल फ़िल्टर चेंज',
-        nextServiceKm: 64000,
-        nextServiceDate: '2027-05-20',
-        serviceStationName: 'हुंडई अधिकृत वर्कशॉप (राजश्री हुंडई, इंदौर)',
-        serviceStationPhone: '+91 98261 44332',
-        cost: 3850,
-        notes: 'CNG माइलेज टेस्ट ओके, पिकअप नॉर्मल'
-      },
-      {
-        id: 'srv-2',
-        date: '2026-10-15',
-        vehiclePlate: 'MP09DS6685',
-        vehicleModel: 'Maruti Suzuki Swift Dzire',
-        driverName: 'Vinay Dobre',
-        serviceKm: 70000,
-        workDone: 'फुल जनरल सर्विस: 5W-30 सिंथेटिक इंजन ऑइल, ऑइल फ़िल्टर, कूलेंट टॉप-अप, ब्रेक पैड चेक व व्हील एलाइनमेंट',
-        nextServiceKm: 80000,
-        nextServiceDate: '2027-04-15',
-        serviceStationName: 'मारुति सुजुकी अधिकृत वर्कशॉप (राधा मोटर्स, इंदौर)',
-        serviceStationPhone: '+91 98260 55443',
-        cost: 3450,
-        notes: 'गाड़ी स्मूथ चल रही है, सस्पेंशन कंडीशन A1'
-      },
-      {
-        id: 'srv-3',
-        date: '2026-05-20',
-        vehiclePlate: 'MP09DS6685',
-        vehicleModel: 'Maruti Suzuki Swift Dzire',
-        driverName: 'Vinay Dobre',
-        serviceKm: 60000,
-        workDone: 'मेजर 60,000 KM सर्विस: इंजन ऑइल, 4x स्पार्क प्लग, गियर ऑइल, एयर फ़िल्टर व केबिन AC फ़िल्टर चेंज',
-        nextServiceKm: 70000,
-        nextServiceDate: '2026-10-20',
-        serviceStationName: 'राधा मोटर्स सर्विस हब, इंदौर',
-        serviceStationPhone: '+91 98260 55443',
-        cost: 5800,
-        notes: 'माइलेज व पिकअप टेस्ट सफल'
-      }
-    ]
-  })
+  // Real DB Service records state (Zero dummy fallback)
+  const [serviceRecords, setServiceRecords] = useState<any[]>([])
 
-  // Credit card spends state (Synced with driver portal localStorage)
-  const [cardSpends, setCardSpends] = useState<any[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('smarttracker_driver_card_spends_v2')
-        if (saved) return JSON.parse(saved)
-      } catch {}
-    }
-    return [
-      {
-        id: 'csp-1',
-        date: '2026-11-28',
-        vehiclePlate: 'MP09BH7647',
-        driverName: 'Jitendra Goswami',
-        merchant: 'Aavantika Gas CNG Station, Bypass',
-        category: 'CNG Fuel',
-        cardName: 'Fleet Fuel Card (ICICI 4088)',
-        amount: 850,
-        receiptUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=600',
-        status: 'verified',
-        billingDate: '26 Nov 2026'
-      },
-      {
-        id: 'csp-2',
-        date: '2026-11-27',
-        vehiclePlate: 'MP09DS6685',
-        driverName: 'Vinay Dobre',
-        merchant: 'Indian Oil CNG Pump, Bhawarkua',
-        category: 'CNG Fuel',
-        cardName: 'Fleet Fuel Card (ICICI 4088)',
-        amount: 720,
-        receiptUrl: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&q=80&w=600',
-        status: 'verified',
-        billingDate: '26 Nov 2026'
-      },
-      {
-        id: 'csp-3',
-        date: '2026-11-25',
-        vehiclePlate: 'MP09BH7647',
-        driverName: 'Jitendra Goswami',
-        merchant: 'Apollo Tyres Service Hub',
-        category: 'Tyre Repair / Valve',
-        cardName: 'Corporate Expense Card (HDFC 1104)',
-        amount: 450,
-        receiptUrl: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&q=80&w=600',
-        status: 'verified',
-        billingDate: '26 Nov 2026'
-      },
-      {
-        id: 'csp-4',
-        date: '2026-11-22',
-        vehiclePlate: 'MP09DS6685',
-        driverName: 'Vinay Dobre',
-        merchant: 'Radha Motors Parts Counter',
-        category: 'Wiper Blades & Bulb',
-        cardName: 'Corporate Expense Card (HDFC 1104)',
-        amount: 680,
-        receiptUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=600',
-        status: 'verified',
-        billingDate: '26 Nov 2026'
-      },
-      {
-        id: 'csp-5',
-        date: '2026-11-18',
-        vehiclePlate: 'MP09DS6685',
-        driverName: 'Vinay Dobre',
-        merchant: 'NHAI Fastag Toll Recharge',
-        category: 'Toll / Fastag',
-        cardName: 'Fleet Fuel Card (ICICI 4088)',
-        amount: 500,
-        receiptUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=600',
-        status: 'verified',
-        billingDate: '26 Nov 2026'
-      }
-    ]
-  })
+  // Real DB Credit card spends state (Zero dummy fallback)
+  const [cardSpends, setCardSpends] = useState<any[]>([])
 
   // Service form state
   const [serviceForm, setServiceForm] = useState({
@@ -293,16 +185,16 @@ export default function DailyLogsPage() {
   const fetchLogs = useCallback(async () => {
     setLoading(true)
     try {
-      const [logsData, vehiclesData, spendsData] = await Promise.all([
+      const [logsData, vehiclesData, spendsData, srvData] = await Promise.all([
         DailyLogRepository.getAll(),
         VehicleRepository.getAll(),
-        fetch('/api/credit-cards/spends').then(r => r.ok ? r.json() : []).catch(() => [])
+        fetch('/api/credit-cards/spends').then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/service-records').then(r => r.ok ? r.json() : []).catch(() => [])
       ])
       setLogs(logsData || [])
       setVehicles(vehiclesData || [])
-      if (Array.isArray(spendsData) && spendsData.length > 0) {
-        setCardSpends(spendsData)
-      }
+      setCardSpends(Array.isArray(spendsData) ? spendsData : [])
+      setServiceRecords(Array.isArray(srvData) ? srvData : [])
     } catch (e) {
       console.error('Failed to fetch daily logs or spends:', e)
     } finally {
@@ -314,7 +206,7 @@ export default function DailyLogsPage() {
     fetchLogs()
   }, [fetchLogs])
 
-  useSyncRegistry(fetchLogs, ['daily-logs', 'vehicles', 'credit-card-spends', 'credit-cards'])
+  useSyncRegistry(fetchLogs, ['daily-logs', 'daily_logs', 'vehicles', 'credit-card-spends', 'credit-cards', 'collections'])
 
   // Timeframe checking helper
   const matchesTimeframe = useCallback((dateStr: string) => {
@@ -1014,7 +906,7 @@ export default function DailyLogsPage() {
                                   </Badge>
                                 ) : (
                                   <Badge className="bg-amber-500/15 text-amber-600 border-0 font-bold text-[10px]">
-                                    Due ₹{Math.max(0, 2500 - (log.earnings?.total || 0))}
+                                    Due ₹{Math.max(0, (log.dailyTarget || 2000) - (log.earnings?.total || 0))}
                                   </Badge>
                                 )}
                               </div>
@@ -1092,7 +984,7 @@ export default function DailyLogsPage() {
                     <tr key={srv.id} className="hover:bg-surface-container-low/40 transition-colors">
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="font-bold text-on-surface text-sm">
-                          {srv.date ? format(new Date(srv.date), 'dd MMM yyyy') : 'N/A'}
+                          {srv.date ? formatDateDDMMYYYY(srv.date) : 'N/A'}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="font-mono font-bold text-xs text-amber-700">{srv.vehiclePlate}</span>
@@ -1124,7 +1016,7 @@ export default function DailyLogsPage() {
                           {srv.nextServiceKm ? `${Number(srv.nextServiceKm).toLocaleString()} KM` : 'N/A'}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          {srv.nextServiceDate ? format(new Date(srv.nextServiceDate), 'dd MMM yyyy') : 'ड्यू तारीख बाकी'}
+                          {srv.nextServiceDate ? formatDateDDMMYYYY(srv.nextServiceDate) : 'ड्यू तारीख बाकी'}
                         </div>
                       </td>
 
@@ -1176,7 +1068,7 @@ export default function DailyLogsPage() {
                     <tr key={csp.id} className="hover:bg-surface-container-low/40 transition-colors">
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="font-bold text-on-surface text-sm">
-                          {csp.date ? format(new Date(csp.date), 'dd MMM yyyy') : 'N/A'}
+                          {csp.date ? formatDateDDMMYYYY(csp.date) : 'N/A'}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="font-mono font-bold text-xs text-purple-700">{csp.vehiclePlate}</span>
@@ -1259,11 +1151,10 @@ export default function DailyLogsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={(e) => {
+          <form onSubmit={async (e) => {
             e.preventDefault()
             if (!serviceForm.serviceKm || !serviceForm.workDone) return
             const newRecord = {
-              id: 'srv-' + Date.now(),
               date: serviceForm.date,
               vehiclePlate: serviceForm.vehiclePlate,
               vehicleModel: serviceForm.vehicleModel,
@@ -1277,12 +1168,20 @@ export default function DailyLogsPage() {
               cost: Number(serviceForm.cost) || 0,
               notes: serviceForm.notes || ''
             }
-            setServiceRecords(prev => [newRecord, ...prev])
-            if (typeof window !== 'undefined') {
-              const current = JSON.parse(localStorage.getItem('smarttracker_driver_service_records') || '[]')
-              localStorage.setItem('smarttracker_driver_service_records', JSON.stringify([newRecord, ...current]))
-            }
             setShowAddServiceModal(false)
+            try {
+              const res = await fetch('/api/service-records', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newRecord)
+              })
+              if (res.ok) {
+                const saved = await res.json()
+                setServiceRecords(prev => [saved, ...prev])
+              }
+            } catch (err) {
+              console.error('Failed to save service record:', err)
+            }
             setServiceForm({
               date: format(new Date(), 'yyyy-MM-dd'),
               vehiclePlate: 'MP09BH7647',
@@ -1441,9 +1340,9 @@ export default function DailyLogsPage() {
               category: cardSpendForm.category,
               cardName: cardSpendForm.cardName,
               amount: Number(cardSpendForm.amount),
-              receiptUrl: cardSpendForm.receiptUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&q=80&w=600',
+              receiptUrl: cardSpendForm.receiptUrl || '',
               status: 'verified',
-              billingDate: '26 Nov 2026'
+              billingDate: '26 ' + format(new Date(cardSpendForm.date), 'MMM yyyy')
             }
             setCardSpends(prev => [newCardSpend, ...prev])
             setShowAddCardSpendModal(false)
@@ -1858,13 +1757,13 @@ export default function DailyLogsPage() {
       </Dialog>
 
       {/* Proof Lightbox Modal */}
-      {showProofModal && activeLog && (
+      {showProofModal && (activeLog || selectedProofUrl) && (
         <Dialog open={showProofModal} onOpenChange={setShowProofModal}>
           <DialogContent className="rounded-[36px] max-w-xl p-8 bg-white">
             <DialogHeader>
               <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Income Screenshots & Proofs</DialogTitle>
               <DialogDescription className="text-xs text-slate-400 font-medium">
-                {activeLog.vehiclePlate} • {activeLog.date ? format(new Date(activeLog.date), 'dd MMM yyyy') : ''} • Driver: {activeLog.driverName}
+                {activeLog ? `${activeLog.vehiclePlate} • ${formatDateDDMMYYYY(activeLog.date)} • Driver: ${activeLog.driverName}` : 'Receipt / Proof Image'}
               </DialogDescription>
             </DialogHeader>
 
@@ -1881,6 +1780,7 @@ export default function DailyLogsPage() {
               )}
 
               {/* Thumbnails row */}
+              {activeLog && (
               <div className="flex gap-2 overflow-x-auto pb-2">
                 {activeLog.screenshots?.rapido && (
                   <button
@@ -1916,6 +1816,7 @@ export default function DailyLogsPage() {
                   </button>
                 ))}
               </div>
+              )}
             </div>
           </DialogContent>
         </Dialog>

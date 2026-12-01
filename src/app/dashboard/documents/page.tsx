@@ -65,470 +65,6 @@ export interface SmartDoc {
   lastUpdated: string
 }
 
-// Full Initialized Dataset matching User's exact 8 Fleet + 6 Driver specifications
-const INITIAL_DOCUMENTS: SmartDoc[] = [
-  // ================= Swift Dzire (MP09DS6685) - 8 FLEET DOCUMENTS =================
-  {
-    id: 'swift-1-fitness',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'fitness',
-    orderIndex: 1,
-    title: '1. Vehicle Fitness Certificate',
-    docNumber: 'FC-MP09-2024-511',
-    authority: 'Motor Vehicle Inspector, Indore RTO',
-    validTill: '15 Jan 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '16 Jan 2024'
-  },
-  {
-    id: 'swift-2-permit',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'permit',
-    orderIndex: 2,
-    title: '2. Vehicle Permit (Contract Carriage)',
-    docNumber: 'MP09/CC/2023/8842',
-    authority: 'State Transport Authority, MP',
-    validTill: '22 Dec 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '22 Dec 2023'
-  },
-  {
-    id: 'swift-3-rc',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'rc',
-    orderIndex: 3,
-    title: '3. Vehicle RC (Registration Certificate)',
-    docNumber: 'MP09DS6685',
-    authority: 'RTO Indore, Madhya Pradesh',
-    validTill: '18 Oct 2038',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    backUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '15 Oct 2023'
-  },
-  {
-    id: 'swift-4-insurance',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'insurance',
-    orderIndex: 4,
-    title: '4. Vehicle Insurance (Commercial Taxi)',
-    docNumber: 'ICICI-COMM-TX-98214',
-    authority: 'ICICI Lombard General Insurance',
-    validTill: '14 Mar 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '15 Mar 2024'
-  },
-  {
-    id: 'swift-5-puc',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'puc',
-    orderIndex: 5,
-    title: '5. Vehicle PUC (Pollution Certificate)',
-    docNumber: 'PUC-MP09-99381',
-    authority: 'RTO Authorized Emission Test Centre',
-    validTill: '30 Sep 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '01 Oct 2024'
-  },
-  {
-    id: 'swift-6-invoice',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'vehicle_invoice',
-    orderIndex: 6,
-    title: '6. Vehicle Purchase Invoice',
-    docNumber: 'INV-MSIL-2023-7721',
-    authority: 'Maruti Suzuki Arena, AB Road Indore',
-    validTill: 'Permanent Record',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '18 Oct 2023'
-  },
-  {
-    id: 'swift-7-quotation',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'quotation',
-    orderIndex: 7,
-    title: '7. Vehicle Quotation Sheet',
-    docNumber: 'QUOT-IND-8812',
-    authority: 'Commercial Fleet Sales Division',
-    validTill: 'Original Record',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '10 Oct 2023'
-  },
-  {
-    id: 'swift-8-invoices',
-    category: 'fleet',
-    vehiclePlate: 'MP09DS6685',
-    vehicleName: 'Maruti Suzuki Swift Dzire (CNG)',
-    driverName: 'Vinay Dobre',
-    docType: 'invoice_lists',
-    orderIndex: 8,
-    title: '8. Vehicle Maintenance & Invoice Lists',
-    docNumber: 'MAINT-REC-2026-LOGS',
-    authority: 'Authorized Service Center Logs',
-    validTill: 'Active Ledger',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: 'Today'
-  },
-
-  // ================= Hyundai Aura (MP09BH7647) - 8 FLEET DOCUMENTS =================
-  {
-    id: 'aura-1-fitness',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'fitness',
-    orderIndex: 1,
-    title: '1. Vehicle Fitness Certificate',
-    docNumber: 'FC-MP09-2024-688',
-    authority: 'Motor Vehicle Inspector, Indore RTO',
-    validTill: '20 Feb 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '21 Feb 2024'
-  },
-  {
-    id: 'aura-2-permit',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'permit',
-    orderIndex: 2,
-    title: '2. Vehicle Permit (Contract Carriage)',
-    docNumber: 'MP09/CC/2023/9102',
-    authority: 'State Transport Authority, MP',
-    validTill: '18 Nov 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '18 Nov 2023'
-  },
-  {
-    id: 'aura-3-rc',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'rc',
-    orderIndex: 3,
-    title: '3. Vehicle RC (Registration Certificate)',
-    docNumber: 'MP09BH7647',
-    authority: 'RTO Indore, Madhya Pradesh',
-    validTill: '04 Nov 2039',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    backUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '05 Nov 2024'
-  },
-  {
-    id: 'aura-4-insurance',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'insurance',
-    orderIndex: 4,
-    title: '4. Vehicle Insurance (Commercial Taxi)',
-    docNumber: 'BA-COMM-2024-77412',
-    authority: 'Bajaj Allianz General Insurance',
-    validTill: '28 Feb 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '01 Mar 2024'
-  },
-  {
-    id: 'aura-5-puc',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'puc',
-    orderIndex: 5,
-    title: '5. Vehicle PUC (Pollution Certificate)',
-    docNumber: 'PUC-MP09-88124',
-    authority: 'RTO Authorized Emission Test Centre',
-    validTill: '15 Aug 2027',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '16 Aug 2024'
-  },
-  {
-    id: 'aura-6-invoice',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'vehicle_invoice',
-    orderIndex: 6,
-    title: '6. Vehicle Purchase Invoice',
-    docNumber: 'INV-HYU-2024-5519',
-    authority: 'Hyundai Commercial Hub, Indore',
-    validTill: 'Permanent Record',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '04 Nov 2024'
-  },
-  {
-    id: 'aura-7-quotation',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'quotation',
-    orderIndex: 7,
-    title: '7. Vehicle Quotation Sheet',
-    docNumber: 'QUOT-HYU-4431',
-    authority: 'Commercial Taxi Pricing Desk',
-    validTill: 'Original Record',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '28 Oct 2024'
-  },
-  {
-    id: 'aura-8-invoices',
-    category: 'fleet',
-    vehiclePlate: 'MP09BH7647',
-    vehicleName: 'Hyundai Aura (CNG)',
-    driverName: 'Jitendra Goswami',
-    docType: 'invoice_lists',
-    orderIndex: 8,
-    title: '8. Vehicle Maintenance & Invoice Lists',
-    docNumber: 'MAINT-AURA-2026',
-    authority: 'Scheduled Service Log Registry',
-    validTill: 'Active Ledger',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: 'Today'
-  },
-
-  // ================= DRIVER DOCUMENTS (6 MANDATORY PAPERS PER DRIVER) =================
-  // Vinay Dobre (Driver: Swift Dzire)
-  {
-    id: 'vinay-1-aadhar',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'aadhar',
-    orderIndex: 1,
-    title: '1. Aadhar Card',
-    docNumber: 'XXXX-XXXX-4912',
-    authority: 'UIDAI Government of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    backUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '10 Feb 2023'
-  },
-  {
-    id: 'vinay-2-pan',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'pan',
-    orderIndex: 2,
-    title: '2. PAN Card',
-    docNumber: 'BKOPD8821F',
-    authority: 'Income Tax Department, Govt of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '15 Jan 2022'
-  },
-  {
-    id: 'vinay-3-dl',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'dl',
-    orderIndex: 3,
-    title: '3. Commercial Driving License',
-    docNumber: 'MP09-2018-0091823',
-    authority: 'Licensing Authority Indore RTO',
-    validTill: '14 May 2038',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '14 May 2018'
-  },
-  {
-    id: 'vinay-4-voter',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'voter_id',
-    orderIndex: 4,
-    title: '4. Voter ID Card',
-    docNumber: 'EPIC-MP-09-551921',
-    authority: 'Election Commission of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '12 Aug 2021'
-  },
-  {
-    id: 'vinay-5-joining',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'joining_form',
-    orderIndex: 5,
-    title: '5. Joining Duty Form & Agreement',
-    docNumber: 'AGR-DUTY-2024-01',
-    authority: 'Enterprise Fleet Operations',
-    validTill: 'Active Contract',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '01 Jan 2024'
-  },
-  {
-    id: 'vinay-6-police',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_VINAY',
-    vehicleName: 'Driver: Vinay Dobre',
-    driverName: 'Vinay Dobre (Swift Dzire MP09DS6685)',
-    docType: 'police_verification',
-    orderIndex: 6,
-    title: '6. Police Verification Certificate',
-    docNumber: 'POL-VER-IND-99182',
-    authority: 'Superintendent of Police, Indore',
-    validTill: 'Verified Clearance',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '10 Jan 2024'
-  },
-
-  // Jitendra Goswami (Driver: Hyundai Aura)
-  {
-    id: 'jitendra-1-aadhar',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'aadhar',
-    orderIndex: 1,
-    title: '1. Aadhar Card',
-    docNumber: 'XXXX-XXXX-8823',
-    authority: 'UIDAI Government of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    backUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '04 Jun 2023'
-  },
-  {
-    id: 'jitendra-2-pan',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'pan',
-    orderIndex: 2,
-    title: '2. PAN Card',
-    docNumber: 'CVKPV9912L',
-    authority: 'Income Tax Department, Govt of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '18 Nov 2022'
-  },
-  {
-    id: 'jitendra-3-dl',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'dl',
-    orderIndex: 3,
-    title: '3. Commercial Driving License',
-    docNumber: 'MP09-2019-0044512',
-    authority: 'Licensing Authority Indore RTO',
-    validTill: '22 Aug 2039',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '22 Aug 2019'
-  },
-  {
-    id: 'jitendra-4-voter',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'voter_id',
-    orderIndex: 4,
-    title: '4. Voter ID Card',
-    docNumber: 'EPIC-MP-09-881249',
-    authority: 'Election Commission of India',
-    validTill: 'Lifetime Valid',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1568219656418-15c329312bf1?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '05 May 2021'
-  },
-  {
-    id: 'jitendra-5-joining',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'joining_form',
-    orderIndex: 5,
-    title: '5. Joining Duty Form & Agreement',
-    docNumber: 'AGR-DUTY-2024-02',
-    authority: 'Enterprise Fleet Operations',
-    validTill: 'Active Contract',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '01 Feb 2024'
-  },
-  {
-    id: 'jitendra-6-police',
-    category: 'driver',
-    vehiclePlate: 'DRIVER_JITENDRA',
-    vehicleName: 'Driver: Jitendra Goswami',
-    driverName: 'Jitendra Goswami (Hyundai Aura MP09BH7647)',
-    docType: 'police_verification',
-    orderIndex: 6,
-    title: '6. Police Verification Certificate',
-    docNumber: 'POL-VER-IND-77812',
-    authority: 'Superintendent of Police, Indore',
-    validTill: 'Verified Clearance',
-    status: 'valid',
-    frontUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?q=80&w=1200&auto=format&fit=crop',
-    lastUpdated: '15 Feb 2024'
-  }
-]
-
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<SmartDoc[]>([])
   const [activeTab, setActiveTab] = useState<string>('all')
@@ -539,7 +75,6 @@ export default function DocumentsPage() {
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [uploading, setUploading] = useState(false)
 
-  // Upload Form State
   const [formData, setFormData] = useState({
     category: 'fleet' as 'fleet' | 'driver',
     vehiclePlate: 'MP09DS6685',
@@ -551,32 +86,105 @@ export default function DocumentsPage() {
     frontUrl: ''
   })
 
-  // Load from localStorage or initialize with full 8+6 spec
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('fleet_master_documents_v2')
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved)
-          if (Array.isArray(parsed) && parsed.length >= 20) {
-            setDocuments(parsed)
-            return
-          }
-        } catch (e) {
-          console.error('Error loading documents', e)
-        }
+  const fetchRealDocuments = async () => {
+    try {
+      const [docsRes, vehiclesRes, usersRes] = await Promise.all([
+        fetch('/api/documents').then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/vehicles').then(r => r.ok ? r.json() : []).catch(() => []),
+        fetch('/api/users').then(r => r.ok ? r.json() : []).catch(() => [])
+      ])
+      const realDocs: SmartDoc[] = []
+      if (Array.isArray(docsRes)) {
+        docsRes.forEach((d: any, idx: number) => {
+          realDocs.push({
+            id: d._id?.toString() || 'db-doc-' + idx,
+            category: d.category === 'driver' ? 'driver' : 'fleet',
+            vehiclePlate: d.vehiclePlate || d.personId || '',
+            vehicleName: d.vehicleName || '',
+            driverName: d.driverName || '',
+            docType: (d.type || 'rc') as any,
+            orderIndex: idx + 1,
+            title: d.name || 'Document',
+            docNumber: d.docNumber || '-',
+            authority: d.authority || '-',
+            validTill: d.validTill || d.expiryDate || '-',
+            status: 'valid',
+            frontUrl: d.frontImageUrl || d.url || '',
+            backUrl: d.backImageUrl || '',
+            lastUpdated: d.createdAt ? new Date(d.createdAt).toLocaleDateString('en-GB') : '-'
+          })
+        })
       }
-      setDocuments(INITIAL_DOCUMENTS)
-      localStorage.setItem('fleet_master_documents_v2', JSON.stringify(INITIAL_DOCUMENTS))
-    }
-  }, [])
-
-  const saveDocuments = (newDocs: SmartDoc[]) => {
-    setDocuments(newDocs)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('fleet_master_documents_v2', JSON.stringify(newDocs))
+      if (Array.isArray(vehiclesRes)) {
+        const docFields: { field: string; label: string; docType: FleetDocType }[] = [
+          { field: 'rcDocFront', label: 'Vehicle RC', docType: 'rc' },
+          { field: 'insuranceDoc', label: 'Vehicle Insurance', docType: 'insurance' },
+          { field: 'permitDoc', label: 'Vehicle Permit', docType: 'permit' },
+          { field: 'fitnessDoc', label: 'Vehicle Fitness', docType: 'fitness' },
+          { field: 'pucDoc', label: 'Vehicle PUC', docType: 'puc' },
+        ]
+        vehiclesRes.forEach((v: any) => {
+          docFields.forEach((df, i) => {
+            if (v[df.field] && v[df.field] !== '#') {
+              realDocs.push({
+                id: 'veh-' + v._id + '-' + df.field,
+                category: 'fleet',
+                vehiclePlate: v.registrationNumber,
+                vehicleName: ((v.make || '') + ' ' + (v.model || '')).trim(),
+                driverName: v.driver?.profile?.name || '',
+                docType: df.docType,
+                orderIndex: i + 1,
+                title: df.label + ' (' + v.registrationNumber + ')',
+                docNumber: v.registrationNumber,
+                authority: 'RTO / Insurer',
+                validTill: 'Active',
+                status: 'valid',
+                frontUrl: v[df.field],
+                backUrl: df.field === 'rcDocFront' ? (v.rcDocBack || '') : '',
+                lastUpdated: '-'
+              })
+            }
+          })
+        })
+      }
+      if (Array.isArray(usersRes)) {
+        usersRes.filter((u: any) => u.role === 'driver' || u.role === 'cab_vendor').forEach((u: any) => {
+          const kyc = u.profile?.kycDocuments || {}
+          Object.entries(kyc).forEach(([k, url]: [string, any]) => {
+            if (url && typeof url === 'string' && !url.includes('unsplash')) {
+              realDocs.push({
+                id: 'kyc-' + u._id + '-' + k,
+                category: 'driver',
+                vehiclePlate: u.profile?.assignedVehicleReg || '',
+                vehicleName: u.profile?.assignedVehicle || '',
+                driverName: u.profile?.name || u.username,
+                docType: k as any,
+                orderIndex: 1,
+                title: k.toUpperCase() + ' (' + (u.profile?.name || u.username) + ')',
+                docNumber: '-',
+                authority: 'Uploaded by Driver',
+                validTill: 'Verified',
+                status: 'valid',
+                frontUrl: url,
+                lastUpdated: '-'
+              })
+            }
+          })
+        })
+      }
+      setDocuments(realDocs)
+    } catch (e) {
+      console.error('Failed to fetch real documents:', e)
+      setDocuments([])
     }
   }
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('fleet_master_documents_v2')
+    }
+    fetchRealDocuments()
+  }, [])
 
   // Filtered documents
   const filteredDocs = useMemo(() => {
@@ -625,16 +233,16 @@ export default function DocumentsPage() {
     }
   }
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const vehicleNames: Record<string, string> = {
       'MP09DS6685': 'Maruti Suzuki Swift Dzire (CNG)',
       'MP09BH7647': 'Hyundai Aura (CNG)',
       'DRIVER_VINAY': 'Vinay Dobre (Driver)',
       'DRIVER_JITENDRA': 'Jitendra Goswami (Driver)',
-      'DRIVER_AARYAN': 'Jitendra Goswami (Driver)'
     }
 
+    const title = formData.title || `${formData.docType.toUpperCase()} Document`
     const newDoc: SmartDoc = {
       id: `doc-${Date.now()}`,
       category: formData.category,
@@ -645,17 +253,34 @@ export default function DocumentsPage() {
         : (formData.vehiclePlate === 'MP09DS6685' ? 'Vinay Dobre' : 'Jitendra Goswami'),
       docType: formData.docType as any,
       orderIndex: 9,
-      title: formData.title || `${formData.docType.toUpperCase()} Document`,
-      docNumber: formData.docNumber || 'DOC-' + Math.floor(1000 + Math.random() * 9000),
-      authority: formData.authority || 'RTO Indore, Madhya Pradesh',
-      validTill: formData.validTill || '31 Dec 2027',
+      title,
+      docNumber: formData.docNumber || '-',
+      authority: formData.authority || 'RTO Indore',
+      validTill: formData.validTill || '-',
       status: 'valid',
-      frontUrl: formData.frontUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=1200&auto=format&fit=crop',
+      frontUrl: formData.frontUrl || '',
       lastUpdated: 'Just now'
     }
 
-    const updated = [newDoc, ...documents]
-    saveDocuments(updated)
+    try {
+      await fetch('/api/documents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: title,
+          category: formData.category,
+          type: formData.docType,
+          url: formData.frontUrl || '',
+          frontImageUrl: formData.frontUrl || '',
+          vehiclePlate: formData.vehiclePlate,
+          docNumber: formData.docNumber,
+          authority: formData.authority,
+          validTill: formData.validTill
+        })
+      })
+    } catch {}
+
+    setDocuments(prev => [newDoc, ...prev])
     setShowUploadModal(false)
     setFormData({
       category: 'fleet',
@@ -870,7 +495,7 @@ export default function DocumentsPage() {
           </div>
           <div className="mt-1">
             <p className="text-2xl font-mono font-black text-on-surface">{totalCount}</p>
-            <p className="text-[11px] text-emerald-600 font-bold font-mono mt-0.5">16 Fleet · 12 KYC</p>
+            <p className="text-[11px] text-emerald-600 font-bold font-mono mt-0.5">{fleetCount} Fleet · {driverCount} KYC</p>
           </div>
         </div>
 
@@ -881,7 +506,7 @@ export default function DocumentsPage() {
             <Car className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="mt-1">
-            <p className="text-xl sm:text-2xl font-mono font-black text-emerald-600">8 / Cab</p>
+            <p className="text-xl sm:text-2xl font-mono font-black text-emerald-600">{fleetCount}</p>
             <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">RC, Permit, Fitness, Ins</p>
           </div>
         </div>
@@ -893,8 +518,8 @@ export default function DocumentsPage() {
             <ShieldCheck className="w-4 h-4 text-primary" />
           </div>
           <div className="mt-1">
-            <p className="text-xl sm:text-2xl font-mono font-black text-primary">All MP Valid</p>
-            <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">Indore RTO Authorized</p>
+            <p className="text-xl sm:text-2xl font-mono font-black text-primary">{totalCount > 0 ? 'Uploaded' : 'Pending'}</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">Live Uploaded Papers</p>
           </div>
         </div>
 
@@ -905,7 +530,7 @@ export default function DocumentsPage() {
             <User className="w-4 h-4 text-amber-500" />
           </div>
           <div className="mt-1">
-            <p className="text-xl sm:text-2xl font-mono font-black text-on-surface">6 / Driver</p>
+            <p className="text-xl sm:text-2xl font-mono font-black text-on-surface">{driverCount}</p>
             <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate">Aadhar, PAN, DL, Voter</p>
           </div>
         </div>

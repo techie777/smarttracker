@@ -45,3 +45,36 @@ export function formatDateTimeDDMMYYYY(dateInput: string | Date | number | null 
     return formatDateDDMMYYYY(dateInput)
   }
 }
+
+/**
+ * Formats a timestamp with full weekday name, DD/MM/YYYY date, and 12-hour time in IST.
+ * e.g. 'सोमवार, 30/11/2026 • 07:46 PM'
+ */
+export function formatFullDayDateTime(dateInput: string | Date | number | null | undefined): string {
+  if (!dateInput) return ''
+  try {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput)
+    if (isNaN(d.getTime())) return String(dateInput)
+
+    const weekday = d.toLocaleDateString('hi-IN', {
+      weekday: 'long',
+      timeZone: 'Asia/Kolkata'
+    })
+    const datePart = d.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata'
+    })
+    const timePart = d.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Kolkata'
+    }).toUpperCase()
+
+    return `${weekday}, ${datePart} • ${timePart}`
+  } catch {
+    return formatDateDDMMYYYY(dateInput)
+  }
+}
