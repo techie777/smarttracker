@@ -47,12 +47,13 @@ import {
   CreditCard,
   FileText,
   Shield,
-  ShieldCheck
+  ShieldCheck,
+  Clock
 } from 'lucide-react'
 import { DailyLogRepository, VehicleRepository, RiderRepository } from '@/lib/repository'
 import { DailyLog } from '@/types'
 import { format, subDays, addDays, isAfter, isBefore, parseISO } from 'date-fns'
-import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatFullDayDateTime } from '@/lib/date-format'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { cn } from '@/lib/utils'
 
@@ -819,7 +820,14 @@ function DailyLogsContent() {
                   filteredLogs.map((log) => {
                     const proofCount = (log.screenshots?.general?.length || 0) + (log.screenshots?.rapido ? 1 : 0) + (log.screenshots?.ola ? 1 : 0) + (log.screenshots?.uber ? 1 : 0)
                     return (
-                      <tr key={log._id || `${log.vehiclePlate}_${log.date}`} className="hover:bg-surface-container-low/40 transition-colors">
+                      <tr
+                        key={log._id || `${log.vehiclePlate}_${log.date}`}
+                        onClick={() => {
+                          setActiveLog(log)
+                          setShowDetailDialog(true)
+                        }}
+                        className="hover:bg-surface-container-low/40 transition-colors cursor-pointer"
+                      >
                         {/* Date & Vehicle */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="font-bold text-on-surface text-sm">
@@ -921,7 +929,9 @@ function DailyLogsContent() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setActiveLog(log)
                                   const first = log.screenshots?.rapido || log.screenshots?.ola || log.screenshots?.uber || log.screenshots?.general?.[0]
                                   setSelectedProofUrl(first || null)
                                   setShowProofModal(true)
@@ -936,14 +946,17 @@ function DailyLogsContent() {
 
                             <Button
                               size="sm"
-                              variant="ghost"
-                              onClick={() => {
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation()
                                 setActiveLog(log)
                                 setShowDetailDialog(true)
                               }}
-                              className="h-7 px-2.5 rounded-lg text-on-surface-variant hover:text-primary font-bold text-[11px] cursor-pointer"
+                              className="h-7 px-2.5 rounded-lg border-primary/20 bg-primary/5 text-primary hover:bg-primary hover:text-white font-bold text-[11px] gap-1 cursor-pointer transition-colors"
+                              title="पूरा विवरण देखें (View All Details)"
                             >
-                              विवरण
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>विवरण</span>
                             </Button>
                           </div>
                         </td>
@@ -1822,95 +1835,238 @@ function DailyLogsContent() {
         </Dialog>
       )}
 
-      {/* Log Detail Dialog */}
-      {showDetailDialog && activeLog && (
+      {/* Log Detail Dialog - Full Vendor Shift & Earning Details */}
+      {showDetailDialog && activeLog && (() => {
+        const dTarget = Number(activeLog.dailyTarget) || 2000
+        const dRentRaw = Number(activeLog.dailyRent) || 465
+        const dRent = dRentRaw === 700 ? 465 : dRentRaw
+        const totalGross = Number(activeLog.earnings?.total) || 0
+        const totalExp = Number(activeLog.expenses?.total) || 0
+        const netProfit = activeLog.netProfit !== undefined ? Number(activeLog.netProfit) : (totalGross - totalExp)
+        const netAfterRent = activeLog.netAfterRent !== undefined ? Number(activeLog.netAfterRent) : (netProfit - dRent)
+        const totalKm = Number(activeLog.totalKm) || Math.max(0, (Number(activeLog.endKm) || 0) - (Number(activeLog.startKm) || 0))
+        const profitPerKm = activeLog.profitPerKm !== undefined ? activeLog.profitPerKm : (totalKm > 0 ? (netProfit / totalKm).toFixed(2) : '0.00')
+        const targetDiff = totalGross - dTarget
+        const isOffDuty = Boolean((activeLog as any).isOffDuty)
+        const timestampVal = (activeLog as any).updatedAt || activeLog.createdAt
+        const allScreenshots = [
+          activeLog.screenshots?.rapido ? { label: 'Rapido', url: activeLog.screenshots.rapido } : null,
+          activeLog.screenshots?.ola ? { label: 'Ola', url: activeLog.screenshots.ola } : null,
+          activeLog.screenshots?.uber ? { label: 'Uber', url: activeLog.screenshots.uber } : null,
+          ...(activeLog.screenshots?.general || []).map((url: string, idx: number) => ({ label: `Proof ${idx + 1}`, url }))
+        ].filter(Boolean) as { label: string; url: string }[]
+
+        return (
         <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
-          <DialogContent className="rounded-[36px] max-w-lg p-8 bg-white max-h-[90vh] overflow-y-auto">
+          <DialogContent className="rounded-3xl max-w-2xl p-6 sm:p-7 bg-white max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Shift Financial Statement</DialogTitle>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
-                    {activeLog.date ? format(new Date(activeLog.date), 'dd MMMM yyyy') : ''}
-                  </p>
+                  <DialogTitle className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                    दैनिक शिफ्ट व कमाई का पूरा विवरण
+                  </DialogTitle>
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                    <span className="text-xs font-black text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-md">
+                      📅 तारीख: {formatDateDDMMYYYY(activeLog.date)}
+                    </span>
+                    {timestampVal && (
+                      <span className="text-[11px] font-bold text-primary bg-primary/5 border border-primary/15 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {formatFullDayDateTime(timestampVal)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <Badge className={cn("border-0 text-[10px] font-black uppercase px-3 py-1", activeLog.targetAchieved ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600")}>
-                  {activeLog.targetAchieved ? "Target Met" : "Shortfall"}
-                </Badge>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  {isOffDuty ? (
+                    <Badge className="bg-amber-100 text-amber-800 border-0 text-[10px] font-black px-2.5 py-1">
+                      🏖️ छुट्टी / ऑफ ड्यूटी
+                    </Badge>
+                  ) : (
+                    <Badge className={cn("border-0 text-[10px] font-black uppercase px-2.5 py-1", activeLog.targetAchieved ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700")}>
+                      {activeLog.targetAchieved ? `✓ लक्ष्य पूरा (+₹${targetDiff})` : `लक्ष्य बाकी (-₹${Math.abs(targetDiff)})`}
+                    </Badge>
+                  )}
+                </div>
               </div>
             </DialogHeader>
 
-            <div className="space-y-6 mt-6">
-              <div className="bg-slate-900 rounded-3xl p-6 text-white space-y-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-white/40">Vehicle & Driver</p>
-                    <p className="text-2xl font-black">{activeLog.vehiclePlate}</p>
-                    <p className="text-xs text-white/60 font-medium">{activeLog.driverName}</p>
+            <div className="space-y-4 mt-4">
+              {/* 1. Vehicle & Driver Header Card */}
+              <div className="bg-slate-900 rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-white/50">वाहन व चालक (Vehicle & Driver)</p>
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                    <p className="text-xl font-black font-mono">{activeLog.vehiclePlate}</p>
+                    {activeLog.vehicleModel && (
+                      <span className="text-xs text-white/70 font-medium">({activeLog.vehicleModel})</span>
+                    )}
                   </div>
-                  <div className="text-right">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-white/40">Net Day Profit</p>
-                    <p className="text-3xl font-black text-emerald-400">₹{activeLog.netProfit}</p>
-                  </div>
+                  <p className="text-xs text-white/80 font-semibold mt-0.5">
+                    चालक: {activeLog.driverName} • स्थिति: {isOffDuty ? 'ऑफ ड्यूटी' : 'ड्यूटी पर सक्रिय'}
+                  </p>
+                </div>
+                <div className="sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-white/15">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-white/50">शुद्ध लाभ (Net Profit)</p>
+                  <p className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">₹{netProfit.toLocaleString('en-IN')}</p>
+                  <p className="text-[11px] text-white/70 font-mono mt-0.5">
+                    EMI (₹{dRent}) के बाद: <strong className={netAfterRent >= 0 ? "text-emerald-300" : "text-rose-300"}>₹{netAfterRent.toLocaleString('en-IN')}</strong>
+                  </p>
                 </div>
               </div>
 
-              {/* Running summary */}
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="bg-slate-50 p-3 rounded-2xl">
-                  <p className="text-[10px] font-black uppercase text-slate-400">Start KM</p>
-                  <p className="font-black text-slate-900 mt-1">{activeLog.startKm.toLocaleString()}</p>
-                </div>
-                <div className="bg-slate-50 p-3 rounded-2xl">
-                  <p className="text-[10px] font-black uppercase text-slate-400">End KM</p>
-                  <p className="font-black text-slate-900 mt-1">{activeLog.endKm.toLocaleString()}</p>
-                </div>
-                <div className="bg-indigo-50 p-3 rounded-2xl">
-                  <p className="text-[10px] font-black uppercase text-indigo-500">Total KM</p>
-                  <p className="font-black text-indigo-900 mt-1">{activeLog.totalKm} KM</p>
-                </div>
-              </div>
-
-              {/* Earnings Table */}
-              <div className="bg-slate-50 p-4 rounded-3xl space-y-2">
-                <p className="text-xs font-black uppercase text-slate-600 tracking-wider">Revenue Breakdown</p>
-                <div className="space-y-1 text-sm font-medium text-slate-600">
-                  <div className="flex justify-between"><span>Rapido</span><span className="font-bold text-slate-900">₹{activeLog.earnings?.rapido || 0}</span></div>
-                  <div className="flex justify-between"><span>Ola</span><span className="font-bold text-slate-900">₹{activeLog.earnings?.ola || 0}</span></div>
-                  <div className="flex justify-between"><span>Uber</span><span className="font-bold text-slate-900">₹{activeLog.earnings?.uber || 0}</span></div>
-                  <div className="flex justify-between"><span>Offline / Cash</span><span className="font-bold text-slate-900">₹{activeLog.earnings?.offline || 0}</span></div>
-                  <div className="flex justify-between pt-2 border-t font-black text-slate-900"><span>Total Gross</span><span className="text-emerald-600">₹{activeLog.earnings?.total || 0}</span></div>
-                </div>
-              </div>
-
-              {/* Expenses Table */}
-              <div className="bg-slate-50 p-4 rounded-3xl space-y-2">
-                <p className="text-xs font-black uppercase text-slate-600 tracking-wider">Expenses Breakdown</p>
-                <div className="space-y-1 text-sm font-medium text-slate-600">
-                  <div className="flex justify-between"><span>CNG / Fuel</span><span className="font-bold text-slate-900">₹{activeLog.expenses?.cng || 0}</span></div>
-                  <div className="flex justify-between"><span>Puncture / Tyre</span><span className="font-bold text-rose-500">₹{activeLog.expenses?.puncture || 0}</span></div>
-                  <div className="flex justify-between"><span>Maintenance</span><span className="font-bold text-slate-900">₹{activeLog.expenses?.maintenance || 0}</span></div>
-                  <div className="flex justify-between"><span>Toll / Parking</span><span className="font-bold text-slate-900">₹{activeLog.expenses?.toll || 0}</span></div>
-                  {activeLog.expenses?.driverPass ? (
-                    <div className="flex justify-between"><span>Driver Pass</span><span className="font-bold text-slate-900">₹{activeLog.expenses.driverPass}</span></div>
-                  ) : null}
-                  {activeLog.expenses?.other ? (
-                    <div className="flex justify-between"><span>Other ({activeLog.expenses.otherNote || 'Misc'})</span><span className="font-bold text-slate-900">₹{activeLog.expenses.other}</span></div>
-                  ) : null}
-                  <div className="flex justify-between pt-2 border-t font-black text-slate-900"><span>Total Expenses</span><span className="text-rose-500">₹{activeLog.expenses?.total || 0}</span></div>
-                </div>
-              </div>
-
-              {activeLog.notes && (
-                <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100">
-                  <p className="text-[10px] font-black uppercase text-amber-600 tracking-widest">Shift Remarks</p>
-                  <p className="text-xs font-medium text-amber-900 mt-1">{activeLog.notes}</p>
+              {/* Holiday / Off Duty Reason */}
+              {isOffDuty && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                  <p className="text-[10px] font-black uppercase text-amber-700 tracking-wider">अवकाश का कारण (Off Duty Reason)</p>
+                  <p className="text-sm font-bold text-amber-950 mt-1">{(activeLog as any).offDutyReason || 'निजी अवकाश'}</p>
                 </div>
               )}
+
+              {/* 2. Meter Reading Section */}
+              <div className="bg-sky-50/60 border border-sky-200/80 rounded-2xl p-4 space-y-2.5">
+                <p className="text-xs font-black uppercase text-sky-900 tracking-wider flex items-center gap-1.5">
+                  <Gauge className="h-4 w-4 text-sky-600" /> वाहन मीटर रीडिंग (Odometer Readings)
+                </p>
+                <div className="grid grid-cols-3 gap-2.5 text-center">
+                  <div className="bg-white p-3 rounded-xl border border-sky-100">
+                    <p className="text-[10px] font-black uppercase text-slate-400">शुरू मीटर (Start KM)</p>
+                    <p className="font-black font-mono text-slate-900 text-base mt-1">{(Number(activeLog.startKm) || 0).toLocaleString('en-IN')}</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-sky-100">
+                    <p className="text-[10px] font-black uppercase text-slate-400">अंतिम मीटर (End KM)</p>
+                    <p className="font-black font-mono text-slate-900 text-base mt-1">{(Number(activeLog.endKm) || 0).toLocaleString('en-IN')}</p>
+                  </div>
+                  <div className="bg-sky-600 text-white p-3 rounded-xl">
+                    <p className="text-[10px] font-black uppercase text-white/80">कुल रन (Total KM)</p>
+                    <p className="font-black font-mono text-base mt-1">{totalKm.toLocaleString('en-IN')} KM</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Earnings & Target Comparison */}
+              <div className="bg-emerald-50/50 border border-emerald-200/80 p-4 rounded-2xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-black uppercase text-emerald-900 tracking-wider">💵 प्लेटफ़ॉर्म अनुसार कमाई (Earnings)</p>
+                  <span className="text-[11px] font-bold text-slate-600">दैनिक लक्ष्य: ₹{dTarget.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[10px] font-bold text-slate-400 block">Rapido</span>
+                    <span className="font-black font-mono text-sm text-slate-900">₹{(activeLog.earnings?.rapido || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[10px] font-bold text-slate-400 block">Ola</span>
+                    <span className="font-black font-mono text-sm text-slate-900">₹{(activeLog.earnings?.ola || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[10px] font-bold text-slate-400 block">Uber</span>
+                    <span className="font-black font-mono text-sm text-slate-900">₹{(activeLog.earnings?.uber || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-[10px] font-bold text-slate-400 block">Offline / Cash</span>
+                    <span className="font-black font-mono text-sm text-slate-900">₹{(activeLog.earnings?.offline || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-emerald-200/60 text-sm font-black text-slate-900">
+                  <span>कुल ग्रॉस कमाई (Total Gross)</span>
+                  <span className="text-emerald-700 font-mono text-base">₹{totalGross.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              {/* 4. All 6 Expense Fields */}
+              <div className="bg-rose-50/50 border border-rose-200/80 p-4 rounded-2xl space-y-2.5">
+                <p className="text-xs font-black uppercase text-rose-900 tracking-wider">⛽ दैनिक खर्चे (All Expense Fields)</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold">CNG / गैस</span>
+                    <span className="font-black font-mono text-slate-900">₹{(activeLog.expenses?.cng || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold">पंचर (Puncture)</span>
+                    <span className="font-black font-mono text-rose-600">₹{(activeLog.expenses?.puncture || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold">मेंटेनेंस</span>
+                    <span className="font-black font-mono text-slate-900">₹{(activeLog.expenses?.maintenance || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold">टोल / पार्किंग</span>
+                    <span className="font-black font-mono text-slate-900">₹{(activeLog.expenses?.toll || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold">ड्राइवर पास</span>
+                    <span className="font-black font-mono text-amber-700">₹{(activeLog.expenses?.driverPass || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-xl border border-rose-100 flex justify-between items-center">
+                    <span className="text-slate-600 font-semibold truncate mr-1">अन्य {activeLog.expenses?.otherNote ? `(${activeLog.expenses.otherNote})` : ''}</span>
+                    <span className="font-black font-mono text-slate-900">₹{(activeLog.expenses?.other || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-rose-200/60 text-sm font-black text-slate-900">
+                  <span>कुल खर्चे (Total Expenses)</span>
+                  <span className="text-rose-600 font-mono text-base">₹{totalExp.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              {/* 5. Summary Metrics (Car EMI, Profit/KM, Target Comparison) */}
+              <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">दैनिक कार EMI</span>
+                  <span className="font-black font-mono text-slate-900 text-sm mt-0.5 block">₹{dRent}</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">प्रति KM लाभ</span>
+                  <span className="font-black font-mono text-primary text-sm mt-0.5 block">₹{profitPerKm}/KM</span>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">EMI के बाद बचत</span>
+                  <span className={cn("font-black font-mono text-sm mt-0.5 block", netAfterRent >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                    ₹{netAfterRent.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              {/* 6. Uploaded Income Screenshots */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                <p className="text-xs font-black uppercase text-slate-700 tracking-wider flex items-center gap-1.5">
+                  <ImageIcon className="h-4 w-4 text-primary" /> स्क्रीनशॉट प्रमाण (Uploaded Screenshots - {allScreenshots.length})
+                </p>
+                {allScreenshots.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {allScreenshots.map((sc, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProofUrl(sc.url)
+                          setShowProofModal(true)
+                        }}
+                        className="group relative rounded-xl overflow-hidden border border-slate-200 bg-white aspect-video cursor-pointer"
+                      >
+                        <img src={sc.url} alt={sc.label} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <span className="absolute bottom-1 left-1 bg-slate-900/80 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                          {sc.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 font-medium">कोई स्क्रीनशॉट अपलोड नहीं किया गया है।</p>
+                )}
+              </div>
+
+              {/* 7. Notes / Remarks */}
+              <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100">
+                <p className="text-[10px] font-black uppercase text-amber-700 tracking-widest">📝 विशेष टिप्पणी या रूट विवरण (Shift Notes)</p>
+                <p className="text-xs font-semibold text-amber-950 mt-1">
+                  {activeLog.notes || 'कोई टिप्पणी दर्ज नहीं की गई है।'}
+                </p>
+              </div>
             </div>
           </DialogContent>
         </Dialog>
-      )}
+        )
+      })()}
     </div>
   )
 }
