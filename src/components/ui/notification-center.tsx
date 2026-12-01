@@ -43,7 +43,7 @@ export function NotificationCenter() {
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/notifications')
+      const res = await fetch('/api/admin/notifications', { cache: 'no-store' })
       const data = await res.json()
       if (Array.isArray(data)) {
         setNotifications(data)
@@ -56,8 +56,10 @@ export function NotificationCenter() {
 
   useEffect(() => {
     fetchNotifications()
-    // Poll every 15 seconds for rapid updates
-    const interval = setInterval(fetchNotifications, 15 * 1000)
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      fetchNotifications()
+    }, 20 * 1000)
     return () => clearInterval(interval)
   }, [fetchNotifications])
 

@@ -736,14 +736,14 @@ function DailyLogsContent() {
       )}
 
       {/* 3. Timeframe Filter + Vehicle Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface rounded-2xl p-3 px-4 border border-outline/10 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-surface rounded-2xl p-3 sm:px-4 border border-outline/10 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 w-full">
           {/* Timeframe Buttons: Daily, Weekly, Monthly, All */}
-          <div className="flex items-center bg-surface-container-low rounded-xl p-1 gap-1">
+          <div className="flex flex-wrap items-center bg-surface-container-low rounded-xl p-1 gap-1 w-full sm:w-auto">
             <button
               onClick={() => setTimeframe('daily')}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
                 timeframe === 'daily'
                   ? "bg-white text-primary shadow-xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -754,7 +754,7 @@ function DailyLogsContent() {
             <button
               onClick={() => setTimeframe('weekly')}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
                 timeframe === 'weekly'
                   ? "bg-white text-primary shadow-xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -765,7 +765,7 @@ function DailyLogsContent() {
             <button
               onClick={() => setTimeframe('monthly')}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
                 timeframe === 'monthly'
                   ? "bg-white text-primary shadow-xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -776,7 +776,7 @@ function DailyLogsContent() {
             <button
               onClick={() => setTimeframe('all')}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer",
                 timeframe === 'all'
                   ? "bg-white text-primary shadow-xs"
                   : "text-on-surface-variant hover:text-on-surface"
@@ -788,7 +788,7 @@ function DailyLogsContent() {
 
           {/* Vehicle Selector */}
           <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
-            <SelectTrigger className="h-9 w-48 rounded-xl bg-surface-container-low border-0 font-bold text-xs">
+            <SelectTrigger className="h-9 w-full sm:w-48 rounded-xl bg-surface-container-low border-0 font-bold text-xs">
               <SelectValue placeholder="सभी वाहन (All Vehicles)" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -808,7 +808,7 @@ function DailyLogsContent() {
             type="date"
             value={selectedDateFilter}
             onChange={(e) => setSelectedDateFilter(e.target.value)}
-            className="h-9 w-38 rounded-xl bg-surface-container-low border-0 font-bold text-xs"
+            className="h-9 flex-1 sm:flex-initial sm:w-38 rounded-xl bg-surface-container-low border-0 font-bold text-xs"
             title="विशिष्ट तारीख से फ़िल्टर करें"
           />
 

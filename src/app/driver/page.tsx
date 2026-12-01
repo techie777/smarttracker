@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 // SENIOR FIX: Removed missing sonner dependency to fix build crash
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,7 +47,42 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
-const LedgerRow = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
+const HeroDigitalWatch = memo(function HeroDigitalWatch() {
+  const [tick, setTick] = useState<Date>(() => new Date())
+
+  useEffect(() => {
+    const update = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      setTick(new Date())
+    }
+    const id = setInterval(update, 1000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+
+  return (
+    <div
+      className="inline-flex items-center gap-1.5 bg-slate-950/40 backdrop-blur-xs border border-white/25 px-2.5 py-1 rounded-md shadow-inner shrink-0"
+      title="लाइव समय (Live 12h Watch)"
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+      <span
+        suppressHydrationWarning
+        className="font-mono tabular-nums text-[11px] sm:text-xs font-black tracking-wider text-white leading-none select-none whitespace-nowrap"
+      >
+        {format(tick, 'hh')}
+        <span className="text-amber-300 animate-pulse">:</span>
+        {format(tick, 'mm')}{' '}
+        <span className="text-[10px] font-bold text-indigo-200">{format(tick, 'a')}</span>
+      </span>
+    </div>
+  )
+})
+
+const LedgerRow = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
     const initialAmount = day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : '');
     const [amount, setAmount] = useState(initialAmount);
     const [file, setFile] = useState<File | null>(null);
@@ -218,9 +253,9 @@ const LedgerRow = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
          </td>
       </tr>
    )
-}
+})
 
-const LedgerRowMobile = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
+const LedgerRowMobile = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
     const initialAmount = day.dayEarned > 0 ? day.dayEarned.toString() : (day.paid > 0 ? day.paid.toString() : '');
     const [amount, setAmount] = useState(initialAmount);
     const [file, setFile] = useState<File | null>(null);
@@ -344,7 +379,7 @@ const LedgerRowMobile = ({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
          </div>
       </div>
    )
-}
+})
 
 export default function DriverPage() {
   const { data: session } = useSession()
@@ -537,34 +572,41 @@ export default function DriverPage() {
   const [activeProofUrl, setActiveProofUrl] = useState<string | null>(null)
   const [activeLogProof, setActiveLogProof] = useState<any>(null)
 
-  // Filtering & Live Auto-Advancing Clock / Calendar State
+  // Filtering & Automatic Midnight/Hourly Calendar Sync (Watch ticks independently without full-page re-render)
   const [currentTime, setCurrentTime] = useState<Date>(() => new Date())
   const prevTodayStrRef = useRef<string>(format(new Date(), 'yyyy-MM-dd'))
+  const prevHourRef = useRef<number>(new Date().getHours())
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth())
   const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear())
   const [rentChangedAlert, setRentChangedAlert] = useState(false)
 
-  // Real-time digital watch & automatic midnight/day-change calendar rollover (essential for open tabs & installed PWAs)
+  // Automatic midnight/day-change & greeting-hour rollover without 1-second full-page re-renders
   useEffect(() => {
     const syncClockAndCalendar = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
       const fresh = new Date()
-      setCurrentTime(fresh)
       const freshStr = format(fresh, 'yyyy-MM-dd')
+      const freshHour = fresh.getHours()
       const prevStr = prevTodayStrRef.current
       if (freshStr !== prevStr) {
         const prevDateObj = parseISO(prevStr)
         prevTodayStrRef.current = freshStr
+        prevHourRef.current = freshHour
+        setCurrentTime(fresh)
         setViewDate(prev => (isSameDay(prev, prevDateObj) ? fresh : prev))
         setSelectedMonth(prev => (prev === prevDateObj.getMonth() ? fresh.getMonth() : prev))
         setSelectedYear(prev => (prev === prevDateObj.getFullYear() ? fresh.getFullYear() : prev))
         setDailyShiftForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
         setNewSpendForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
         setNewServiceForm(prev => (prev.date === prevStr ? { ...prev, date: freshStr } : prev))
+      } else if (freshHour !== prevHourRef.current) {
+        prevHourRef.current = freshHour
+        setCurrentTime(fresh)
       }
     }
 
     syncClockAndCalendar()
-    const intervalId = setInterval(syncClockAndCalendar, 1000)
+    const intervalId = setInterval(syncClockAndCalendar, 15000)
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') syncClockAndCalendar()
     }
@@ -1217,7 +1259,7 @@ export default function DriverPage() {
   const handleLogout = () => signOut({ callbackUrl: '/login' })
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0)
 
-  const getMonthStats = () => {
+  const { ledgerData, totalPaid, totalExpenses, daysTracked, totalDays, dueTillNow, isTodayPaid, dailyRent, monthlyEmi, mainBalance } = useMemo(() => {
     const days = eachDayOfInterval({ 
       start: startOfMonth(new Date(selectedYear, selectedMonth)), 
       end: endOfMonth(new Date(selectedYear, selectedMonth)) 
@@ -1313,9 +1355,7 @@ export default function DriverPage() {
     const isTodayPaid = ledgerData.find(d => d.isToday)?.payment?.status === 'paid'
 
     return { ledgerData, totalPaid, totalExpenses, daysTracked, totalDays, dueTillNow, isTodayPaid, dailyRent, monthlyEmi, mainBalance }
-  }
-
-  const { ledgerData, totalPaid, totalExpenses, daysTracked, totalDays, dueTillNow, isTodayPaid, dailyRent, monthlyEmi, mainBalance } = getMonthStats()
+  }, [driverData, selectedMonth, selectedYear, currentTime])
 
   if (loading && !driverData) {
     return <div className="min-h-screen bg-slate-50 flex items-center justify-center font-bold text-slate-400 uppercase tracking-widest animate-pulse">Syncing Terminal Registry...</div>
@@ -1840,22 +1880,8 @@ export default function DriverPage() {
               👋 {getStandardGreeting()}, {vendorFirstName}
             </span>
 
-            {/* Compact 12-Hour Live Digital Watch (hh:mm AM/PM) */}
-            <div
-              className="inline-flex items-center gap-1.5 bg-slate-950/40 backdrop-blur-xs border border-white/25 px-2.5 py-1 rounded-md shadow-inner shrink-0"
-              title="लाइव समय (Live 12h Watch)"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span
-                suppressHydrationWarning
-                className="font-mono tabular-nums text-[11px] sm:text-xs font-black tracking-wider text-white leading-none select-none whitespace-nowrap"
-              >
-                {format(currentTime, 'hh')}
-                <span className="text-amber-300 animate-pulse">:</span>
-                {format(currentTime, 'mm')}{' '}
-                <span className="text-[10px] font-bold text-indigo-200">{format(currentTime, 'a')}</span>
-              </span>
-            </div>
+            {/* Compact 12-Hour Live Digital Watch (Isolated Component for Zero Page Re-renders) */}
+            <HeroDigitalWatch />
           </div>
 
           {/* Date + Status */}

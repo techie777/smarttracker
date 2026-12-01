@@ -10,7 +10,7 @@ export default function DashboardLayout({
 }) {
   return (
     <SidebarProvider>
-      <div className="min-h-screen bg-background text-on-surface flex relative">
+      <div className="min-h-screen bg-background text-on-surface flex relative overflow-x-clip">
         {/* Sidebar */}
         <Sidebar />
         

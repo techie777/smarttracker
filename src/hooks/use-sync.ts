@@ -28,6 +28,7 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
 
     let lastPulse = -1
     const checkPulse = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return
       try {
         const res = await fetch('/api/sync/pulse', { cache: 'no-store' })
         if (!res.ok) return
@@ -41,10 +42,11 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
       }
     }
 
-    const pulseInterval = setInterval(checkPulse, 2000)
+    const pulseInterval = setInterval(checkPulse, 3500)
     checkPulse()
 
     const fallbackInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       callbackRef.current()
     }, 30000)
 
