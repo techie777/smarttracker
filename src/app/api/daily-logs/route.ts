@@ -6,7 +6,8 @@ import { ObjectId } from 'mongodb'
 import { createAdminNotification } from '@/lib/notifications'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { SyncPulse } from '@/lib/sync-pulse'
-import { autoFinalizeExpiredShiftTimers } from '@/lib/shift-timer'
+import { autoFinalizeExpiredShiftTimers, finalizeUserShiftTimer, getISTDateString } from '@/lib/shift-timer'
+import { safeObjectId } from '@/lib/db-utils'
 
 export async function GET(request: NextRequest) {
   try {
@@ -153,19 +154,41 @@ export async function POST(request: NextRequest) {
       const client = await clientPromise
       const db = client.db('smarttracker')
 
-      // Preserve any tracked shift-timer duty hours if not overridden
+      // If driver has an active running shift timer for this same date (including a restarted timer
+      // after earlier stop(s)), stop it now and roll the accumulated duty duration into this daily log.
+      const driverLookupId = safeObjectId(logRecord.driverId || session.user.id) as any
+      const driverUser = driverLookupId
+        ? await db.collection('users').findOne({ _id: driverLookupId })
+        : null
+
+      let finalizedTimerResult: any = null
+      if (driverUser?.activeShiftTimer?.isRunning && driverUser.activeShiftTimer.startedAt) {
+        const runningShiftDate = (driverUser.activeShiftTimer.date || getISTDateString()).slice(0, 10)
+        if (runningShiftDate === String(logRecord.date).slice(0, 10)) {
+          finalizedTimerResult = await finalizeUserShiftTimer(db, driverUser, {
+            stopAt: new Date(),
+            autoStopped: false,
+            skipNotification: true
+          })
+        }
+      }
+
+      // Preserve accumulated/tracked shift-timer duty hours from finalized timer or existing log
       const existingShiftLog = await db.collection('daily_logs').findOne({
         vehiclePlate: logRecord.vehiclePlate,
         date: logRecord.date
       })
 
-      const resolvedWorkingSeconds = Number(body.workingSeconds ?? existingShiftLog?.workingSeconds ?? 0)
+      const dutySource = finalizedTimerResult?.dutyRecord || existingShiftLog
+      const resolvedWorkingSeconds = Number(
+        body.workingSeconds ?? dutySource?.workingSeconds ?? existingShiftLog?.workingSeconds ?? 0
+      )
       const resolvedWorkingMinutes = body.workingMinutes !== undefined
         ? Number(body.workingMinutes)
-        : (existingShiftLog?.workingMinutes ?? (resolvedWorkingSeconds > 0 ? Math.max(1, Math.round(resolvedWorkingSeconds / 60)) : 0))
+        : (dutySource?.workingMinutes ?? existingShiftLog?.workingMinutes ?? (resolvedWorkingSeconds > 0 ? Math.max(1, Math.round(resolvedWorkingSeconds / 60)) : 0))
       const resolvedWorkingHours = body.workingHours !== undefined
         ? Number(body.workingHours)
-        : (existingShiftLog?.workingHours ?? (resolvedWorkingSeconds > 0 ? Number((resolvedWorkingSeconds / 3600).toFixed(2)) : 0))
+        : (dutySource?.workingHours ?? existingShiftLog?.workingHours ?? (resolvedWorkingSeconds > 0 ? Number((resolvedWorkingSeconds / 3600).toFixed(2)) : 0))
 
       const enrichedLogRecord: any = {
         ...logRecord,
@@ -173,10 +196,12 @@ export async function POST(request: NextRequest) {
           workingSeconds: resolvedWorkingSeconds,
           workingMinutes: resolvedWorkingMinutes,
           workingHours: resolvedWorkingHours,
-          workingDurationLabel: body.workingDurationLabel || existingShiftLog?.workingDurationLabel || '',
-          dutyStartTime: body.dutyStartTime || existingShiftLog?.dutyStartTime || '',
-          dutyEndTime: body.dutyEndTime || existingShiftLog?.dutyEndTime || '',
-          dutySessions: Array.isArray(body.dutySessions) ? body.dutySessions : (existingShiftLog?.dutySessions || [])
+          workingDurationLabel: body.workingDurationLabel || dutySource?.workingDurationLabel || existingShiftLog?.workingDurationLabel || '',
+          dutyStartTime: body.dutyStartTime || dutySource?.dutyStartTime || existingShiftLog?.dutyStartTime || '',
+          dutyEndTime: body.dutyEndTime || dutySource?.dutyEndTime || existingShiftLog?.dutyEndTime || '',
+          dutySessions: Array.isArray(body.dutySessions)
+            ? body.dutySessions
+            : (dutySource?.dutySessions || existingShiftLog?.dutySessions || [])
         } : {})
       }
 
@@ -190,14 +215,18 @@ export async function POST(request: NextRequest) {
         { upsert: true, returnDocument: 'after' }
       )
 
-      // Notify Admin in real-time
+      // Notify Admin in real-time (include tracked/auto-stopped duty hours if present)
       const formattedDate = formatDateDDMMYYYY(logRecord.date)
+      const dutyNote = (resolvedWorkingSeconds > 0 || resolvedWorkingMinutes > 0) && enrichedLogRecord.workingDurationLabel
+        ? ` • कुल ड्यूटी: ${enrichedLogRecord.workingDurationLabel} (${resolvedWorkingHours} घंटे${finalizedTimerResult ? ', काउंटर स्वतः स्टॉप' : ''})`
+        : ''
+
       if (isOffDuty) {
         await createAdminNotification({
           type: 'daily_log',
           priority: 'low',
           title: `🏖️ छुट्टी / काम बंद दर्ज: ${logRecord.driverName}`,
-          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} को छुट्टी / काम बंद (Holiday / Off Duty) दर्ज किया। ${offDutyReason ? `कारण: ${offDutyReason}` : ''}`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} को छुट्टी / काम बंद (Holiday / Off Duty) दर्ज किया। ${offDutyReason ? `कारण: ${offDutyReason}` : ''}${dutyNote}`,
           targetId: logRecord.vehiclePlate,
           targetType: 'daily_log',
           vendorName: logRecord.driverName,
@@ -208,7 +237,7 @@ export async function POST(request: NextRequest) {
           type: 'daily_log',
           priority: 'medium',
           title: `🚖 दैनिक शिफ्ट डेटा दर्ज: ${logRecord.driverName}`,
-          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} का शिफ्ट डाटा दर्ज किया: ${logRecord.totalKm} KM रन, कमाई ₹${totalEarnings.toLocaleString('en-IN')}, खर्च ₹${totalExpenses.toLocaleString('en-IN')}, शुद्ध लाभ ₹${netProfit.toLocaleString('en-IN')}।`,
+          message: `${logRecord.driverName} (${logRecord.vehiclePlate}) ने तारीख ${formattedDate} का शिफ्ट डाटा दर्ज किया: ${logRecord.totalKm} KM रन, कमाई ₹${totalEarnings.toLocaleString('en-IN')}, खर्च ₹${totalExpenses.toLocaleString('en-IN')}, शुद्ध लाभ ₹${netProfit.toLocaleString('en-IN')}${dutyNote}।`,
           targetId: logRecord.vehiclePlate,
           targetType: 'daily_log',
           vendorName: logRecord.driverName,
@@ -220,7 +249,8 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         message: 'Daily log saved successfully',
-        data: result || { ...logRecord, _id: new ObjectId().toString() }
+        timerAutoStopped: Boolean(finalizedTimerResult),
+        data: result || { ...enrichedLogRecord, _id: new ObjectId().toString() }
       })
     } catch (dbError) {
       console.error('Database write failed for daily_logs:', dbError)

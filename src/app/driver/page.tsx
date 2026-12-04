@@ -1146,7 +1146,7 @@ export default function DriverPage() {
     } catch (e) { console.error(e) } finally { setUploadingDoc(null) }
   }
 
-  const openDailyShiftModal = (targetDateStr?: string | React.MouseEvent | any) => {
+  const openDailyShiftModal = (targetDateStr?: string | React.MouseEvent | any, fallbackDay?: any) => {
     const chosenDateStr = (typeof targetDateStr === 'string' && targetDateStr) ? targetDateStr : format(viewDate, 'yyyy-MM-dd')
     // Robustly sort all logs to find the most recent shift with endKm
     const allLogs = [...(driverData?.dailyLogs || [])].sort((a: any, b: any) => {
@@ -1166,27 +1166,33 @@ export default function DriverPage() {
       return l.date === chosenDateStr || l.date.startsWith(chosenDateStr)
     })
 
+    const numOrBlank = (v: any) => (Number(v) > 0 ? String(v) : '')
+    const fallbackOffline = (fallbackDay && (Number(fallbackDay.dayEarned) > 0 || Number(fallbackDay.paid) > 0))
+      ? String(fallbackDay.dayEarned || fallbackDay.paid)
+      : ''
+
     if (existingLog) {
+      const hasExistingEarnings = Number(existingLog.earnings?.total) > 0
       setDailyShiftForm({
         date: chosenDateStr,
-        startKm: String(existingLog.startKm ?? defaultStart),
-        endKm: String(existingLog.endKm ?? ''),
-        rapido: String(existingLog.earnings?.rapido ?? ''),
-        ola: String(existingLog.earnings?.ola ?? ''),
-        uber: String(existingLog.earnings?.uber ?? ''),
-        offline: String(existingLog.earnings?.offline ?? ''),
-        cng: String(existingLog.expenses?.cng ?? ''),
-        puncture: String(existingLog.expenses?.puncture ?? ''),
-        maintenance: String(existingLog.expenses?.maintenance ?? ''),
-        toll: String(existingLog.expenses?.toll ?? ''),
-        driverPass: String(existingLog.expenses?.driverPass ?? ''),
-        other: String(existingLog.expenses?.other ?? ''),
+        startKm: Number(existingLog.startKm) > 0 ? String(existingLog.startKm) : defaultStart,
+        endKm: numOrBlank(existingLog.endKm),
+        rapido: numOrBlank(existingLog.earnings?.rapido),
+        ola: numOrBlank(existingLog.earnings?.ola),
+        uber: numOrBlank(existingLog.earnings?.uber),
+        offline: hasExistingEarnings ? numOrBlank(existingLog.earnings?.offline) : fallbackOffline,
+        cng: numOrBlank(existingLog.expenses?.cng),
+        puncture: numOrBlank(existingLog.expenses?.puncture),
+        maintenance: numOrBlank(existingLog.expenses?.maintenance),
+        toll: numOrBlank(existingLog.expenses?.toll),
+        driverPass: numOrBlank(existingLog.expenses?.driverPass),
+        other: numOrBlank(existingLog.expenses?.other),
         otherNote: existingLog.expenses?.otherNote || '',
         screenshotRapido: existingLog.screenshots?.rapido || '',
         screenshotOla: existingLog.screenshots?.ola || '',
         screenshotUber: existingLog.screenshots?.uber || '',
         notes: existingLog.notes || '',
-        isOffDuty: Boolean(existingLog.isOffDuty),
+        isOffDuty: Boolean(existingLog.isOffDuty || fallbackDay?.isOffDuty),
         offDutyReason: existingLog.offDutyReason || 'निजी अवकाश (Personal Leave)'
       })
     } else {
@@ -1197,7 +1203,7 @@ export default function DriverPage() {
         rapido: '',
         ola: '',
         uber: '',
-        offline: '',
+        offline: fallbackOffline,
         cng: '',
         puncture: '',
         maintenance: '',
@@ -1209,7 +1215,7 @@ export default function DriverPage() {
         screenshotOla: '',
         screenshotUber: '',
         notes: '',
-        isOffDuty: false,
+        isOffDuty: Boolean(fallbackDay?.isOffDuty),
         offDutyReason: 'निजी अवकाश (Personal Leave)'
       })
     }
@@ -1289,7 +1295,7 @@ export default function DriverPage() {
 
       await DailyLogRepository.save(payload)
       setShowSyncLog(false)
-      fetchDriverData()
+      await fetchDriverData(true)
     } catch (e) {
       console.error(e)
     } finally {
@@ -2177,7 +2183,7 @@ export default function DriverPage() {
               key={i}
               day={day}
               onPay={handleInlinePayment}
-              onOpenEdit={(d: any) => openLedgerEditModal(d, false)}
+              onOpenEdit={(d: any) => openDailyShiftModal(format(d.date, 'yyyy-MM-dd'), d)}
               onOpenDelete={(d: any) => openLedgerEditModal(d, true)}
             />
           ))}
@@ -2200,7 +2206,7 @@ export default function DriverPage() {
                   key={i} 
                   day={day} 
                   onPay={handleInlinePayment}
-                  onOpenEdit={(d: any) => openLedgerEditModal(d, false)}
+                  onOpenEdit={(d: any) => openDailyShiftModal(format(d.date, 'yyyy-MM-dd'), d)}
                   onOpenDelete={(d: any) => openLedgerEditModal(d, true)}
                 />
               ))}
@@ -4652,10 +4658,14 @@ export default function DriverPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                      ⚡ दैनिक रन व कमाई दर्ज करें
+                      {myDailyLogs.some((l: any) => l.date && l.date.startsWith(dailyShiftForm.date) && isShiftCompleted(l))
+                        ? '✏️ दैनिक हिसाब एडिट करें'
+                        : '⚡ दैनिक रन व कमाई दर्ज करें'}
                     </h2>
                     <Badge className="bg-purple-100 text-purple-800 border-0 text-[10px] font-black px-2 py-0 hidden xs:inline-flex">
-                      Daily Shift Log
+                      {myDailyLogs.some((l: any) => l.date && l.date.startsWith(dailyShiftForm.date) && isShiftCompleted(l))
+                        ? 'Edit Shift'
+                        : 'Daily Shift Log'}
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500 font-semibold flex items-center gap-1.5 mt-0.5">
@@ -4727,13 +4737,13 @@ export default function DriverPage() {
                             <Timer className="h-4 w-4 text-indigo-600 shrink-0" />
                             <span>
                               {isTimerRunningForModalDate
-                                ? 'ड्यूटी टाइमर अभी चालू है'
+                                ? 'ड्यूटी टाइमर अभी चालू है (सेव करते ही जुड़ जाएगा)'
                                 : `ट्रैक्ड ड्यूटी समय: ${formatWorkingHours(modalWorkingSec)}`}
                             </span>
                           </p>
                           <p className="text-[11px] font-semibold opacity-80">
                             {isTimerRunningForModalDate
-                              ? `शुरू समय: ${formatTime12hIST(activeShiftTimer.firstStartTime || activeShiftTimer.startedAt)} • हिसाब सेव करने से पहले टाइमर स्टॉप करें`
+                              ? `शुरू: ${formatTime12hIST(activeShiftTimer.firstStartTime || activeShiftTimer.startedAt)}${modalWorkingSec > 0 ? ` • पहले से दर्ज: ${formatWorkingHours(modalWorkingSec)}` : ''} • हिसाब सेव करते ही चालू काउंटर स्वतः स्टॉप होकर कुल समय दर्ज हो जाएगा`
                               : modalLog?.dutyStartTime && modalLog?.dutyEndTime
                                 ? `${formatTime12hIST(modalLog.dutyStartTime)} से ${formatTime12hIST(modalLog.dutyEndTime)} (${Number((modalWorkingSec / 3600).toFixed(2))} घंटे)`
                                 : `${Number((modalWorkingSec / 3600).toFixed(2))} घंटे शिफ्ट लॉग में दर्ज`}
@@ -4748,7 +4758,7 @@ export default function DriverPage() {
                             className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-1.5 shrink-0 cursor-pointer"
                           >
                             <Square className="h-3 w-3 fill-current" />
-                            <span>{isTogglingTimer ? 'सेव हो रहा है...' : 'ड्यूटी स्टॉप करें व जोड़ें'}</span>
+                            <span>{isTogglingTimer ? 'सेव हो रहा है...' : 'अभी स्टॉप करें'}</span>
                           </Button>
                         )}
                       </div>

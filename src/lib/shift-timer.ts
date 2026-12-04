@@ -25,7 +25,7 @@ export function getSameDayCutoffIST(dateStr: string): Date {
 export async function finalizeUserShiftTimer(
   db: Db,
   user: any,
-  options: { stopAt?: Date; autoStopped?: boolean } = {}
+  options: { stopAt?: Date; autoStopped?: boolean; skipNotification?: boolean } = {}
 ) {
   const activeTimer = user?.activeShiftTimer
   if (!activeTimer?.isRunning || !activeTimer?.startedAt) return null
@@ -129,20 +129,22 @@ export async function finalizeUserShiftTimer(
     { $set: { activeShiftTimer: stoppedTimer, updatedAt: now } }
   )
 
-  await createAdminNotification({
-    type: 'daily_log',
-    priority: isAuto ? 'high' : 'medium',
-    title: isAuto
-      ? `⏰ ऑटो ड्यूटी समाप्त (11:59 PM • ${durationLabel}): ${driverName}`
-      : `⏱️ ड्यूटी पूरी (${durationLabel}): ${driverName}`,
-    message: isAuto
-      ? `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(shiftDateStr)} को ड्यूटी स्टॉप करना भूल गए थे, इसलिए रात 11:59 PM पर शिफ्ट ऑटो-एंड होकर कुल ${durationLabel} (${totalHours} घंटे) अपडेट हो गए।`
-      : `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(shiftDateStr)} को ${formatTime12hIST(dutyStartTime)} से ${formatTime12hIST(dutyEndTime)} तक कुल ${durationLabel} (${totalHours} घंटे) काम किया।`,
-    targetId: userIdStr,
-    targetType: 'daily_log',
-    vendorName: driverName,
-    vendorRole: 'cab_vendor'
-  })
+  if (!options.skipNotification) {
+    await createAdminNotification({
+      type: 'daily_log',
+      priority: isAuto ? 'high' : 'medium',
+      title: isAuto
+        ? `⏰ ऑटो ड्यूटी समाप्त (11:59 PM • ${durationLabel}): ${driverName}`
+        : `⏱️ ड्यूटी पूरी (${durationLabel}): ${driverName}`,
+      message: isAuto
+        ? `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(shiftDateStr)} को ड्यूटी स्टॉप करना भूल गए थे, इसलिए रात 11:59 PM पर शिफ्ट ऑटो-एंड होकर कुल ${durationLabel} (${totalHours} घंटे) अपडेट हो गए।`
+        : `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(shiftDateStr)} को ${formatTime12hIST(dutyStartTime)} से ${formatTime12hIST(dutyEndTime)} तक कुल ${durationLabel} (${totalHours} घंटे) काम किया।`,
+      targetId: userIdStr,
+      targetType: 'daily_log',
+      vendorName: driverName,
+      vendorRole: 'cab_vendor'
+    })
+  }
 
   await SyncPulse.bump()
 
