@@ -19,7 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
+import { performFullLogout } from '@/lib/logout'
 import { cn } from '@/lib/utils'
 
 export interface DailyDairyLog {
@@ -1614,7 +1615,7 @@ export default function DairyLedgerPage() {
               </Button>
               <Button
                 type="button"
-                onClick={() => signOut({ callbackUrl: '/login' })}
+                onClick={() => void performFullLogout()}
                 className="h-10 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md shadow-rose-600/30 cursor-pointer"
               >
                 लॉगआउट

@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import { performFullLogout } from '@/lib/logout'
 // SENIOR FIX: Removed missing sonner dependency to fix build crash
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -691,6 +692,7 @@ export default function DriverPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [showSyncLog, setShowSyncLog] = useState(false)
   const [showPaymentFlow, setShowPaymentFlow] = useState(false)
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null)
@@ -1534,11 +1536,10 @@ export default function DriverPage() {
     }
   }
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem(DRIVER_SNAPSHOT_KEY)
-    } catch {}
-    signOut({ callbackUrl: '/login' })
+  const handleLogout = async () => {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    await performFullLogout()
   }
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0)
 
@@ -5502,10 +5503,11 @@ export default function DriverPage() {
               </Button>
               <Button
                 type="button"
+                disabled={isLoggingOut}
                 onClick={handleLogout}
-                className="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md shadow-rose-600/30 cursor-pointer"
+                className="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md shadow-rose-600/30 cursor-pointer disabled:opacity-70"
               >
-                लॉगआउट करें (Logout)
+                {isLoggingOut ? 'लॉगआउट हो रहा है...' : 'लॉगआउट करें (Logout)'}
               </Button>
             </div>
           </DialogContent>

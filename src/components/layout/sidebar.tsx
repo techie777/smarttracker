@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
+import { performFullLogout } from '@/lib/logout'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -329,6 +330,7 @@ export function Sidebar() {
   const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen } = useSidebar()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [showRecentLogins, setShowRecentLogins] = useState(false)
   const [recentLogins, setRecentLogins] = useState<any[]>([])
   const [loadingLogins, setLoadingLogins] = useState(false)
@@ -728,10 +730,15 @@ export function Sidebar() {
             </Button>
             <Button 
               variant="destructive" 
-              onClick={() => signOut({ callbackUrl: '/login' })} 
-              className="rounded-md h-10 text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer"
+              disabled={isLoggingOut}
+              onClick={async () => {
+                if (isLoggingOut) return
+                setIsLoggingOut(true)
+                await performFullLogout()
+              }} 
+              className="rounded-md h-10 text-xs font-black bg-rose-600 hover:bg-rose-700 text-white shadow-xs cursor-pointer disabled:opacity-70"
             >
-              लॉगआउट करें
+              {isLoggingOut ? 'लॉगआउट हो रहा है...' : 'लॉगआउट करें'}
             </Button>
           </div>
         </DialogContent>
