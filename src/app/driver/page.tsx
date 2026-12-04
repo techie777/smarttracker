@@ -763,6 +763,7 @@ export default function DriverPage() {
   const [isSavingLedgerEdit, setIsSavingLedgerEdit] = useState(false)
   const [confirmShiftDelete, setConfirmShiftDelete] = useState(false)
   const [isTogglingTimer, setIsTogglingTimer] = useState(false)
+  const [showStopDutyConfirm, setShowStopDutyConfirm] = useState(false)
 
   // Font scale (default 110%)
   const [fontScale, setFontScale] = useState<number>(110)
@@ -2110,7 +2111,7 @@ export default function DriverPage() {
                 todayWorkingSeconds={todayTrackedWorkingSec}
                 isToggling={isTogglingTimer}
                 onStart={() => handleShiftTimerToggle('start', todayDateStr)}
-                onStop={() => handleShiftTimerToggle('stop')}
+                onStop={() => setShowStopDutyConfirm(true)}
                 onAutoStop={(sDate) => handleShiftTimerToggle('stop', sDate, true)}
               />
 
@@ -4487,7 +4488,7 @@ export default function DriverPage() {
                             type="button"
                             size="sm"
                             disabled={isTogglingTimer}
-                            onClick={() => handleShiftTimerToggle('stop')}
+                            onClick={() => setShowStopDutyConfirm(true)}
                             className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-1.5 shrink-0 cursor-pointer"
                           >
                             <Square className="h-3 w-3 fill-current" />
@@ -4959,6 +4960,67 @@ export default function DriverPage() {
             );
           })()}
         </div>
+      )}
+
+      {/* Shift Duty Timer Stop Confirmation Dialog */}
+      {showStopDutyConfirm && activeShiftTimer?.isRunning && (
+        <Dialog open={showStopDutyConfirm} onOpenChange={setShowStopDutyConfirm}>
+          <DialogContent className="rounded-2xl max-w-sm p-5 sm:p-6 bg-white border border-slate-200 z-[120]">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <span className="h-8 w-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <Square className="w-4 h-4 fill-current" />
+                </span>
+                <span>ड्यूटी समाप्त (Stop) करें?</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 font-semibold pt-1 leading-relaxed">
+                क्या आप वाकई अभी अपनी ड्यूटी समाप्त करना चाहते हैं? यदि गलती से बटन दब गया हो तो ड्यूटी चालू रखें।
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 space-y-2 text-xs my-1">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-500">ड्यूटी शुरू समय:</span>
+                <span className="font-mono font-black text-slate-900">
+                  {activeShiftTimer.startedAt ? formatTime12hIST(activeShiftTimer.firstStartTime || activeShiftTimer.startedAt) : '--'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70">
+                <span className="font-semibold text-slate-500">कुल चल रहा समय:</span>
+                <span className="font-mono font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                  {formatWorkingHours(
+                    todayTrackedWorkingSec +
+                      Math.max(0, Math.floor((Date.now() - new Date(activeShiftTimer.startedAt).getTime()) / 1000))
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isTogglingTimer}
+                onClick={() => setShowStopDutyConfirm(false)}
+                className="w-full sm:flex-1 h-10 rounded-xl border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs cursor-pointer"
+              >
+                ड्यूटी चालू रखें
+              </Button>
+              <Button
+                type="button"
+                disabled={isTogglingTimer}
+                onClick={async () => {
+                  await handleShiftTimerToggle('stop')
+                  setShowStopDutyConfirm(false)
+                }}
+                className="w-full sm:flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-1.5 cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>{isTogglingTimer ? 'रुक रहा है...' : 'हाँ, ड्यूटी Stop करें'}</span>
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Monthly Ledger Edit / Delete Popup Dialog */}
