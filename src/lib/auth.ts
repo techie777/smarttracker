@@ -121,20 +121,6 @@ export const authOptions = {
   jwt: {
     maxAge: ONE_YEAR_SECONDS,
   },
-  cookies: {
-    sessionToken: {
-      name: process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('https://')
-        ? '__Secure-next-auth.session-token'
-        : 'next-auth.session-token',
-      options: {
-        httpOnly: true,
-        sameSite: 'lax' as const,
-        path: '/',
-        maxAge: ONE_YEAR_SECONDS,
-        secure: process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('https://'),
-      },
-    },
-  },
   callbacks: {
     async jwt({ token, user }: any) {
       if (user) {

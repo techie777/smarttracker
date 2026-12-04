@@ -1,8 +1,6 @@
-// SmartTracker Progressive Web App (PWA) Service Worker (Fast Boot Edition)
-const CACHE_NAME = 'smarttracker-cache-v3';
+// SmartTracker Progressive Web App (PWA) Service Worker (Fast Static Cache + Network-First Auth Safety)
+const CACHE_NAME = 'smarttracker-cache-v4';
 const PRECACHE_ASSETS = [
-  '/login',
-  '/driver',
   '/manifest.json',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
@@ -62,22 +60,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Stale-While-Revalidate for App Shell navigations (opens UI instantly, refreshes in background)
+  // 2. Network-First for HTML navigations so NextAuth middleware redirects & login always stay authoritative
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        const networkFetch = fetch(event.request)
-          .then((response) => {
-            if (response && response.status === 200 && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached || caches.match('/login'));
-
-        return cached || networkFetch;
-      })
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic' && !response.redirected) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/login')))
     );
     return;
   }

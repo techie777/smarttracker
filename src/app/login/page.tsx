@@ -187,12 +187,12 @@ export default function LoginPage() {
         redirect: false,
       })
 
-      if (result?.error) {
-        if (result.error.startsWith('ROLE_MISMATCH:')) {
+      if (!result || result.error || result.ok === false) {
+        if (result?.error?.startsWith('ROLE_MISMATCH:')) {
           const actualRole = result.error.split(':')[1] as RoleType
           const roleName = ROLE_DISPLAY_NAMES[actualRole] || actualRole
           setError(`रोल असंगत (Role Mismatch): यह खाता '${roleName}' के लिए पंजीकृत है। कृपया ड्रॉपडाउन में '${roleName}' चुनें।`)
-        } else if (result.error === 'Contact system administrator') {
+        } else if (result?.error === 'Contact system administrator') {
           setError('यह खाता मास्टर एडमिन द्वारा पॉज़ (अवरुद्ध) किया गया है। कृपया एडमिन से संपर्क करें। (Account Paused by Admin)')
         } else {
           setError('यूज़रनेम मौजूद नहीं है या पासवर्ड गलत है (User does not exist or incorrect username/password)।')
@@ -227,10 +227,10 @@ export default function LoginPage() {
           } catch (e) {}
         }
 
-        // सेशन से रोल जांच कर सही पेज पर रीडायरेक्ट करें (replace ताकि बैक करने पर फिर लॉगिन न खुले)
+        // सेशन से रोल जांच कर सही पेज पर पूरा नेविगेशन करें ताकि कुकी व मिडलवेयर तुरंत सिंक हों
         const session = await getSession()
         const userRole = session?.user?.role || selectedRole
-        router.replace(getPortalPath(userRole))
+        window.location.replace(getPortalPath(userRole))
       }
     } catch (err: any) {
       if (err?.message?.startsWith('ROLE_MISMATCH:')) {
