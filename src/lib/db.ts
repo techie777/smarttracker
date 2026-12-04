@@ -3,8 +3,10 @@ import { MongoClient, MongoClientOptions } from 'mongodb'
 const uri = process.env.MONGODB_URI
 const options: MongoClientOptions = {
   maxPoolSize: 10,
-  minPoolSize: 1,
-  serverSelectionTimeoutMS: 8000,
+  minPoolSize: 0,
+  connectTimeoutMS: 5000,
+  serverSelectionTimeoutMS: 5000,
+  maxIdleTimeMS: 60000,
 }
 
 let indexesEnsured = false
@@ -45,7 +47,10 @@ if (!uri) {
 
     if (!globalWithMongo._mongoClientPromise) {
       const client = new MongoClient(uri, options)
-      globalWithMongo._mongoClientPromise = client.connect().then(ensureDbIndexes).catch(err => {
+      globalWithMongo._mongoClientPromise = client.connect().then(connected => {
+        void ensureDbIndexes(connected)
+        return connected
+      }).catch(err => {
         console.error('MongoDB connection failed:', err.message);
         throw err;
       })
@@ -53,7 +58,10 @@ if (!uri) {
     clientPromise = globalWithMongo._mongoClientPromise
   } else {
     const client = new MongoClient(uri, options)
-    clientPromise = client.connect().then(ensureDbIndexes).catch(err => {
+    clientPromise = client.connect().then(connected => {
+      void ensureDbIndexes(connected)
+      return connected
+    }).catch(err => {
       console.error('MongoDB connection failed:', err.message);
       throw err;
     })

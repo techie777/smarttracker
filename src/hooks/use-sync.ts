@@ -27,6 +27,7 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
     }
 
     let lastPulse = -1
+    const mountedAt = Date.now()
     const checkPulse = async () => {
       if (typeof document !== 'undefined' && document.hidden) return
       try {
@@ -42,8 +43,9 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
       }
     }
 
-    const pulseInterval = setInterval(checkPulse, 3500)
-    checkPulse()
+    // Delay initial background pulse check so it doesn't contend with cold initial page data fetch
+    const initialPulseTimer = setTimeout(checkPulse, 5000)
+    const pulseInterval = setInterval(checkPulse, 5000)
 
     const fallbackInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
@@ -52,6 +54,7 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
 
     const handleFocusOrVisible = () => {
       if (document.visibilityState === 'hidden') return
+      if (Date.now() - mountedAt < 2500) return
       checkPulse()
       callbackRef.current()
     }
@@ -60,6 +63,7 @@ export function useSyncRegistry(callback: () => void, keys: string[] = []) {
 
     return () => {
       channel?.close()
+      clearTimeout(initialPulseTimer)
       clearInterval(pulseInterval)
       clearInterval(fallbackInterval)
       window.removeEventListener('focus', handleFocusOrVisible)

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import { useSession, signOut } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 // SENIOR FIX: Removed missing sonner dependency to fix build crash
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -511,8 +512,28 @@ const LedgerRowMobile = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => 
    )
 })
 
+const DRIVER_SNAPSHOT_KEY = 'smarttracker_driver_portal_cache_v1'
+
+function stripHeavyFieldsForCache(obj: any): any {
+  if (!obj || typeof obj !== 'object') return obj
+  if (Array.isArray(obj)) return obj.map(stripHeavyFieldsForCache)
+  const out: any = {}
+  for (const key of Object.keys(obj)) {
+    const val = obj[key]
+    // Avoid bloating localStorage with large inline base64 data URIs while keeping normal URLs
+    if (typeof val === 'string' && val.startsWith('data:image/') && val.length > 2000) {
+      continue
+    }
+    out[key] = stripHeavyFieldsForCache(val)
+  }
+  return out
+}
+
 export default function DriverPage() {
+  const router = useRouter()
   const { data: session } = useSession()
+  const sessionRef = useRef(session)
+  sessionRef.current = session
   const { isInstallable, isInstalled, isIOS, showGuideModal, setShowGuideModal, promptInstall } = usePwaInstall()
   const [activeTab, setActiveTab] = useState<'overview' | 'dailyRun' | 'challans' | 'ledger' | 'vehicle' | 'loan' | 'documents' | 'serviceBook' | 'creditCard' | 'recentLogins'>('overview')
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -666,6 +687,8 @@ export default function DriverPage() {
     cardName: 'Jupiter CSB Bank'
   })
   const [loading, setLoading] = useState(true)
+  const [isSyncingBg, setIsSyncingBg] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [showSyncLog, setShowSyncLog] = useState(false)
@@ -804,24 +827,50 @@ export default function DriverPage() {
     }
   }
 
+  const driverDataRef = useRef<any>(null)
+  driverDataRef.current = driverData
+
   const fetchDriverData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    const hasExisting = Boolean(driverDataRef.current)
+    if (!silent && !hasExisting) {
+      setLoading(true)
+    } else {
+      setIsSyncingBg(true)
+    }
+    setLoadError(null)
+
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 12000)
+
     try {
-      const response = await fetch('/api/driver/me', { cache: 'no-store' })
-      if (!response.ok) return
+      const response = await fetch('/api/driver/me', {
+        cache: 'no-store',
+        signal: controller.signal
+      })
+
+      if (response.status === 401) {
+        try { localStorage.removeItem(DRIVER_SNAPSHOT_KEY) } catch {}
+        router.replace('/login')
+        return
+      }
+      if (!response.ok) {
+        setLoadError('डेटा सर्वर से जुड़ने में समय लग रहा है।')
+        return
+      }
+
       let data = await response.json()
-      
       const isDemo = response.headers.get('X-Is-Demo-Data') === 'true'
-      
+      const curSessionUser = sessionRef.current?.user as any
+      const userId = data.profile?._id?.toString?.() || data.profile?._id || curSessionUser?.id
+      const username = data.profile?.username || curSessionUser?.username
+
       // SENIOR FIX: Profile & Identity Merging
       const allDrivers = mergeWithMock('drivers', data.profile ? [data.profile] : [], isDemo)
-      const currentDriver = allDrivers.find(d => d._id === session?.user?.id || d.username === session?.user?.username)
+      const currentDriver = allDrivers.find(d => d._id === userId || d.username === username)
       if (currentDriver) {
         data.profile = currentDriver
       }
       const serverLoans = data.loans || []
-      const userId = session?.user?.id
-      const username = session?.user?.username
 
       const allLoans = mergeWithMock('loans', serverLoans, isDemo).filter(l => {
         if (!userId) return false;
@@ -895,7 +944,7 @@ export default function DriverPage() {
       const serverLogs = data.dailyLogs || []
       const vPlate = data.vehicle?.registrationNumber
       const myLogs = serverLogs.filter((l: any) => 
-        l.driverId === session?.user?.id || 
+        l.driverId === userId || 
         (vPlate && l.vehiclePlate?.toUpperCase() === vPlate?.toUpperCase())
       )
       data.dailyLogs = myLogs
@@ -906,29 +955,82 @@ export default function DriverPage() {
       )
       data.challans = myChallans
 
+      // Update bundled cardSpends & serviceRecords from /api/driver/me (avoids extra round-trips on boot)
+      if (Array.isArray(data.cardSpends)) {
+        setCardSpends(data.cardSpends)
+      }
+      if (Array.isArray(data.serviceRecords)) {
+        setServiceRecords(data.serviceRecords)
+      }
+
       setDriverData(data)
-    } catch (e) {
-      console.error(e)
-    } finally { setLoading(false) }
-  }, [session?.user?.id, session?.user?.username])
 
-  useEffect(() => { 
-    if (session?.user) {
-      fetchDriverData() 
+      // Persist instant-boot snapshot in localStorage so subsequent app opens render immediately
+      if (typeof window !== 'undefined') {
+        try {
+          const snapshot = stripHeavyFieldsForCache({
+            userId,
+            username,
+            driverData: data,
+            cardSpends: Array.isArray(data.cardSpends) ? data.cardSpends : undefined,
+            serviceRecords: Array.isArray(data.serviceRecords) ? data.serviceRecords : undefined,
+            savedAt: Date.now()
+          })
+          localStorage.setItem(DRIVER_SNAPSHOT_KEY, JSON.stringify(snapshot))
+        } catch {
+          // Ignore storage quota errors gracefully
+        }
+      }
+    } catch (e: any) {
+      if (e?.name === 'AbortError') {
+        setLoadError('नेटवर्क धीमा है — कृपया पुनः प्रयास करें।')
+      } else {
+        console.error(e)
+        setLoadError('डेटा लोड करने में समस्या आई।')
+      }
+    } finally {
+      clearTimeout(timeoutId)
+      setLoading(false)
+      setIsSyncingBg(false)
     }
-  }, [session?.user, fetchDriverData])
+  }, [router])
 
-  // Fetch Card Spends & Service Records from MongoDB API (no-store real-time)
+  // Instant Boot: hydrate cached dashboard immediately on mount (<50ms) and refresh live data in parallel
+  useEffect(() => {
+    let hydrated = false
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(DRIVER_SNAPSHOT_KEY)
+        if (raw) {
+          const cached = JSON.parse(raw)
+          if (cached?.driverData) {
+            setDriverData(cached.driverData)
+            if (Array.isArray(cached.cardSpends)) setCardSpends(cached.cardSpends)
+            if (Array.isArray(cached.serviceRecords)) setServiceRecords(cached.serviceRecords)
+            setLoading(false)
+            hydrated = true
+          }
+        }
+      } catch {
+        // Corrupt cache ignored safely
+      }
+    }
+    fetchDriverData(hydrated)
+  }, [fetchDriverData])
+
+  // Fetch Card Spends & Service Records (used after card/service mutations)
   const fetchCardSpends = useCallback(async () => {
     try {
       const res = await fetch('/api/credit-cards/spends', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data)) {
-          const isJitendra = (session?.user as any)?.username === 'jitendra'
+          const curUser = sessionRef.current?.user as any
+          const isJitendra = (curUser?.username || driverDataRef.current?.profile?.username) === 'jitendra'
           const myName = isJitendra ? 'Jitendra' : 'Vinay'
+          const uid = curUser?.id || driverDataRef.current?.profile?._id
           const mySpends = data.filter((s: any) => 
-            s.driverId === session?.user?.id ||
+            s.driverId === uid ||
             (s.driverName && s.driverName.toLowerCase().includes(myName.toLowerCase()))
           )
           setCardSpends(mySpends)
@@ -937,7 +1039,7 @@ export default function DriverPage() {
     } catch (e) {
       console.error('Failed to fetch card spends:', e)
     }
-  }, [session?.user?.id, (session?.user as any)?.username])
+  }, [])
 
   const fetchServiceRecords = useCallback(async () => {
     try {
@@ -945,9 +1047,11 @@ export default function DriverPage() {
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data)) {
-          const vPlate = driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg
+          const curUser = sessionRef.current?.user as any
+          const uid = curUser?.id || driverDataRef.current?.profile?._id
+          const vPlate = driverDataRef.current?.vehicle?.registrationNumber || curUser?.assignedVehicleReg
           const myRecords = data.filter((r: any) =>
-            r.driverId === session?.user?.id ||
+            r.driverId === uid ||
             (vPlate && r.vehiclePlate?.toUpperCase() === vPlate.toUpperCase())
           )
           setServiceRecords(myRecords)
@@ -956,18 +1060,11 @@ export default function DriverPage() {
     } catch (e) {
       console.error('Failed to fetch service records:', e)
     }
-  }, [session?.user?.id, driverData?.vehicle?.registrationNumber, session?.user?.assignedVehicleReg])
-
-  useEffect(() => {
-    fetchCardSpends()
-    fetchServiceRecords()
-  }, [fetchCardSpends, fetchServiceRecords])
+  }, [])
 
   const handleLiveSync = useCallback(() => {
     fetchDriverData(true)
-    fetchCardSpends()
-    fetchServiceRecords()
-  }, [fetchDriverData, fetchCardSpends, fetchServiceRecords])
+  }, [fetchDriverData])
 
   // SENIOR FIX: Live-Sync Registration
   useSyncRegistry(handleLiveSync, ['vehicles', 'loans', 'users', 'drivers', 'earnings', 'daily-logs', 'challans', 'credit-card-spends', 'credit-cards'])
@@ -1437,7 +1534,12 @@ export default function DriverPage() {
     }
   }
 
-  const handleLogout = () => signOut({ callbackUrl: '/login' })
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(DRIVER_SNAPSHOT_KEY)
+    } catch {}
+    signOut({ callbackUrl: '/login' })
+  }
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0)
 
   const { ledgerData, totalPaid, totalExpenses, daysTracked, totalDays, dueTillNow, isTodayPaid, dailyRent, monthlyEmi, mainBalance } = useMemo(() => {
@@ -1543,7 +1645,63 @@ export default function DriverPage() {
   }, [driverData, selectedMonth, selectedYear, currentTime])
 
   if (loading && !driverData) {
-    return <div className="min-h-screen bg-slate-50 flex items-center justify-center font-bold text-slate-400 uppercase tracking-widest animate-pulse">Syncing Terminal Registry...</div>
+    return (
+      <div className="min-h-screen bg-slate-50 p-4 sm:p-6 max-w-2xl mx-auto space-y-4">
+        <div className="flex items-center justify-between bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-indigo-100 animate-pulse" />
+            <div className="space-y-2">
+              <div className="h-4 w-32 bg-slate-200 rounded animate-pulse" />
+              <div className="h-3 w-24 bg-slate-100 rounded animate-pulse" />
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+            <RefreshCw className="h-3 w-3 animate-spin" />
+            लोड हो रहा है...
+          </span>
+        </div>
+
+        <div className="h-44 rounded-3xl bg-gradient-to-br from-indigo-500/80 to-purple-600/80 p-5 flex flex-col justify-between animate-pulse">
+          <div className="flex justify-between">
+            <div className="h-6 w-36 bg-white/25 rounded-full" />
+            <div className="h-6 w-20 bg-white/25 rounded-md" />
+          </div>
+          <div className="space-y-2">
+            <div className="h-7 w-44 bg-white/30 rounded" />
+            <div className="h-10 w-36 bg-white/30 rounded-xl" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-24 rounded-2xl bg-white border border-slate-200/80 animate-pulse" />
+          <div className="h-24 rounded-2xl bg-white border border-slate-200/80 animate-pulse" />
+        </div>
+        <div className="h-32 rounded-2xl bg-white border border-slate-200/80 animate-pulse" />
+      </div>
+    )
+  }
+
+  if (!driverData && loadError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <div className="h-12 w-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+          <AlertCircle className="h-6 w-6" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-black text-slate-900">{loadError}</p>
+          <p className="text-xs text-slate-500">कृपया इंटरनेट कनेक्शन जांचें और दोबारा प्रयास करें।</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => fetchDriverData(false)} className="bg-indigo-600 text-white text-xs font-bold">
+            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            रीफ्रेश करें (Retry)
+          </Button>
+          <Button variant="outline" onClick={() => router.replace('/login')} className="text-xs font-bold">
+            लॉगिन पेज
+          </Button>
+        </div>
+      </div>
+    )
   }
 
   const exportLedgerToPDF = async () => {
@@ -3396,6 +3554,14 @@ export default function DriverPage() {
                 <Badge className="bg-purple-100 text-purple-800 border-0 text-[10px] font-bold px-2 py-0 hidden sm:inline-flex">
                   Cab Vendor
                 </Badge>
+                {isSyncingBg && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-full"
+                    title="लाइव डेटा अपडेट हो रहा है"
+                  >
+                    <RefreshCw className="h-2.5 w-2.5 animate-spin" />
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
                 <span className="font-extrabold text-slate-800 font-mono">🚖 {driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</span>
