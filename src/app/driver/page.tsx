@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { performFullLogout } from '@/lib/logout'
+import { prepareUploadFile } from '@/lib/image-upload'
 // SENIOR FIX: Removed missing sonner dependency to fix build crash
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -1135,15 +1136,21 @@ export default function DriverPage() {
     const file = e.target.files?.[0]
     if (!file) return
     setUploadingDoc(docType)
-    const fd = new FormData(); fd.append('file', file); fd.append('category', 'kyc')
     try {
+      const optimized = await prepareUploadFile(file)
+      const fd = new FormData(); fd.append('file', optimized); fd.append('category', 'kyc')
       const res = await fetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
-      if (res.ok) {
+      if (res.ok && data.url) {
         await fetch('/api/driver/update-kyc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [docType]: data.url }) })
         fetchDriverData()
+      } else {
+        alert(data?.error || 'डॉक्यूमेंट अपलोड नहीं हो सका, कृपया पुनः प्रयास करें।')
       }
-    } catch (e) { console.error(e) } finally { setUploadingDoc(null) }
+    } catch (e) {
+      console.error(e)
+      alert('डॉक्यूमेंट अपलोड में समस्या आई। कृपया पुनः प्रयास करें।')
+    } finally { setUploadingDoc(null) }
   }
 
   const openDailyShiftModal = (targetDateStr?: string | React.MouseEvent | any, fallbackDay?: any) => {
@@ -1227,19 +1234,23 @@ export default function DriverPage() {
     const file = e.target.files?.[0]
     if (!file) return
     setUploadingScreen(platform)
-    const fd = new FormData()
-    fd.append('file', file)
-    fd.append('category', 'daily-earnings')
     try {
+      const optimized = await prepareUploadFile(file)
+      const fd = new FormData()
+      fd.append('file', optimized)
+      fd.append('category', 'daily-earnings')
       const res = await fetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (res.ok && data.url) {
         if (platform === 'rapido') setDailyShiftForm(prev => ({ ...prev, screenshotRapido: data.url }))
         if (platform === 'ola') setDailyShiftForm(prev => ({ ...prev, screenshotOla: data.url }))
         if (platform === 'uber') setDailyShiftForm(prev => ({ ...prev, screenshotUber: data.url }))
+      } else {
+        alert(data?.error || 'स्क्रीनशॉट अपलोड नहीं हो सका, कृपया पुनः प्रयास करें।')
       }
     } catch (err) {
       console.error(err)
+      alert('स्क्रीनशॉट अपलोड में समस्या आई। कृपया पुनः प्रयास करें।')
     } finally {
       setUploadingScreen(null)
     }
@@ -1277,7 +1288,7 @@ export default function DriverPage() {
           rapido: dailyShiftForm.screenshotRapido,
           ola: dailyShiftForm.screenshotOla,
           uber: dailyShiftForm.screenshotUber,
-          general: [dailyShiftForm.screenshotRapido, dailyShiftForm.screenshotOla, dailyShiftForm.screenshotUber].filter(Boolean)
+          general: []
         },
         expenses: {
           cng: isOffDuty ? 0 : (Number(dailyShiftForm.cng) || 0),
@@ -1342,8 +1353,9 @@ export default function DriverPage() {
         const paymentDate = format(date, 'yyyy-MM-dd');
         let screenshotUrl = '';
         if (file) {
+           const optimized = await prepareUploadFile(file);
            const fd = new FormData(); 
-           fd.append('file', file); 
+           fd.append('file', optimized); 
            fd.append('category', 'receipts');
            const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd });
            if (uploadRes.ok) {
@@ -5579,8 +5591,9 @@ export default function DriverPage() {
                     setDriverPhoto(tempPreview)
                     setIsUploadingPhoto(true)
                     try {
+                      const optimized = await prepareUploadFile(file, 1000, 300 * 1024)
                       const fd = new FormData()
-                      fd.append('file', file)
+                      fd.append('file', optimized)
                       fd.append('category', 'avatars')
                       const res = await fetch('/api/upload', { method: 'POST', body: fd })
                       const data = await res.json()

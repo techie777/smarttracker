@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { prepareUploadFile } from '@/lib/image-upload'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -382,11 +383,12 @@ function DailyLogsContent() {
     const file = e.target.files?.[0]
     if (!file) return
     setUploadingScreen(platform)
-    const fd = new FormData()
-    fd.append('file', file)
-    fd.append('category', 'daily-earnings')
 
     try {
+      const optimized = await prepareUploadFile(file)
+      const fd = new FormData()
+      fd.append('file', optimized)
+      fd.append('category', 'daily-earnings')
       const res = await fetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (res.ok && data.url) {
@@ -856,7 +858,13 @@ function DailyLogsContent() {
               <tbody className="divide-y divide-outline/10 text-xs">
                 {filteredLogs.length > 0 ? (
                   filteredLogs.map((log) => {
-                    const proofCount = (log.screenshots?.general?.length || 0) + (log.screenshots?.rapido ? 1 : 0) + (log.screenshots?.ola ? 1 : 0) + (log.screenshots?.uber ? 1 : 0)
+                    const proofUrls = new Set<string>([
+                      ...(log.screenshots?.rapido ? [log.screenshots.rapido] : []),
+                      ...(log.screenshots?.ola ? [log.screenshots.ola] : []),
+                      ...(log.screenshots?.uber ? [log.screenshots.uber] : []),
+                      ...((log.screenshots?.general || []).filter(Boolean)),
+                    ])
+                    const proofCount = proofUrls.size
                     return (
                       <tr
                         key={log._id || `${log.vehiclePlate}_${log.date}`}
@@ -1867,7 +1875,9 @@ function DailyLogsContent() {
                     <img src={activeLog.screenshots?.uber} alt="Uber" className="h-full w-full object-cover" />
                   </button>
                 )}
-                {activeLog.screenshots?.general?.map((url, i) => (
+                {(activeLog.screenshots?.general || [])
+                  .filter((url) => url && url !== activeLog.screenshots?.rapido && url !== activeLog.screenshots?.ola && url !== activeLog.screenshots?.uber)
+                  .map((url, i) => (
                   <button
                     key={i}
                     onClick={() => setSelectedProofUrl(url)}
@@ -1897,12 +1907,19 @@ function DailyLogsContent() {
         const targetDiff = totalGross - dTarget
         const isOffDuty = Boolean((activeLog as any).isOffDuty)
         const timestampVal = (activeLog as any).updatedAt || activeLog.createdAt
+        const seenUrls = new Set<string>()
         const allScreenshots = [
           activeLog.screenshots?.rapido ? { label: 'Rapido', url: activeLog.screenshots.rapido } : null,
           activeLog.screenshots?.ola ? { label: 'Ola', url: activeLog.screenshots.ola } : null,
           activeLog.screenshots?.uber ? { label: 'Uber', url: activeLog.screenshots.uber } : null,
           ...(activeLog.screenshots?.general || []).map((url: string, idx: number) => ({ label: `Proof ${idx + 1}`, url }))
-        ].filter(Boolean) as { label: string; url: string }[]
+        ]
+          .filter((item): item is { label: string; url: string } => Boolean(item && item.url))
+          .filter((item) => {
+            if (seenUrls.has(item.url)) return false
+            seenUrls.add(item.url)
+            return true
+          })
 
         return (
         <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
