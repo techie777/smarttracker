@@ -705,7 +705,13 @@ export function Sidebar() {
           </div>
         </DialogContent>
       </Dialog>
-      <PwaInstallModal open={showGuideModal} onOpenChange={setShowGuideModal} isIOS={isIOS} />
+      <PwaInstallModal
+        open={showGuideModal}
+        onOpenChange={setShowGuideModal}
+        isIOS={isIOS}
+        isInstallable={isInstallable}
+        onOneTapInstall={promptInstall}
+      />
     </>
   )
 }

@@ -1,10 +1,11 @@
 // SmartTracker Progressive Web App (PWA) Service Worker
-const CACHE_NAME = 'smarttracker-cache-v1';
+const CACHE_NAME = 'smarttracker-cache-v2';
 const PRECACHE_ASSETS = [
-  '/',
+  '/login',
   '/manifest.json',
   '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png'
+  '/icons/icon-512x512.png',
+  '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,17 +34,16 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first with cache fallback strategy
+// Network-first with cache fallback strategy (never cache /api/ routes)
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests and skip Next.js API calls from aggressive cache
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        // Clone response to cache for static resources
         if (response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => {
-        return caches.match(event.request);
+        return caches.match(event.request).then((cached) => cached || caches.match('/login'));
       })
   );
 });

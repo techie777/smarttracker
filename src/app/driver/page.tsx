@@ -3425,7 +3425,9 @@ export default function DriverPage() {
                 type="button"
                 onClick={() => {
                   setIsMenuOpen(false);
-                  promptInstall();
+                  setTimeout(() => {
+                    promptInstall();
+                  }, 120);
                 }}
                 className={cn(
                   "w-full flex items-center justify-between p-2.5 rounded-xl transition-all cursor-pointer text-left shadow-2xs border",
@@ -5383,6 +5385,15 @@ export default function DriverPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* PWA Mobile App Install Wizard */}
+      <PwaInstallModal
+        open={showGuideModal}
+        onOpenChange={setShowGuideModal}
+        isIOS={isIOS}
+        isInstallable={isInstallable}
+        onOneTapInstall={promptInstall}
+      />
     </div>
   )
 }
