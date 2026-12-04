@@ -38,8 +38,10 @@ import {
   Type,
   Minus,
   Plus,
-  LayoutDashboard
+  LayoutDashboard,
+  Clock
 } from 'lucide-react'
+import { formatFullDayDateTime } from '@/lib/date-format'
 import {
   Dialog,
   DialogContent,
@@ -327,7 +329,26 @@ export function Sidebar() {
   const pathname = usePathname()
   const { sidebarOpen, setSidebarOpen } = useSidebar()
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [showRecentLogins, setShowRecentLogins] = useState(false)
+  const [recentLogins, setRecentLogins] = useState<any[]>([])
+  const [loadingLogins, setLoadingLogins] = useState(false)
   const [fontScale, setFontScale] = useState<number>(110)
+
+  const openRecentLogins = async () => {
+    setShowRecentLogins(true)
+    setLoadingLogins(true)
+    try {
+      const res = await fetch('/api/auth/login-activity')
+      if (res.ok) {
+        const data = await res.json()
+        setRecentLogins(Array.isArray(data.logs) ? data.logs : [])
+      }
+    } catch {
+      // Ignore network errors cleanly
+    } finally {
+      setLoadingLogins(false)
+    }
+  }
   const { isInstallable, isInstalled, isIOS, showGuideModal, setShowGuideModal, promptInstall } = usePwaInstall()
 
   useEffect(() => {
@@ -648,6 +669,16 @@ export function Sidebar() {
               </div>
             </div>
 
+            {/* Recent Login Activity Button */}
+            <button
+              type="button"
+              onClick={openRecentLogins}
+              className="h-7 w-7 rounded-md flex items-center justify-center text-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-850 shrink-0 cursor-pointer"
+              title="रीसेंट लॉगिन (Recent Login)"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+            </button>
+
             {/* Support Link Icon */}
             <Link
               href="/dashboard/support"
@@ -712,6 +743,54 @@ export function Sidebar() {
         isInstallable={isInstallable}
         onOneTapInstall={promptInstall}
       />
+      {/* Recent Login Activity Dialog */}
+      <Dialog open={showRecentLogins} onOpenChange={setShowRecentLogins}>
+        <DialogContent className="rounded-xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xl bg-white dark:bg-slate-900 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <Smartphone className="h-4.5 w-4.5 text-cyan-600 shrink-0" />
+              <span>रीसेंट लॉगिन (Recent Login)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              डिवाइस का नाम, दिन, तारीख और लॉगिन समय — लॉगआउट करने तक सेशन सेव रहेगा
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-72 overflow-y-auto space-y-2 mt-2 pr-1">
+            {loadingLogins ? (
+              <p className="text-xs font-semibold text-slate-500 text-center py-6">लोड हो रहा है...</p>
+            ) : recentLogins.length === 0 ? (
+              <p className="text-xs font-semibold text-slate-500 text-center py-6">अभी तक कोई लॉगिन रिकॉर्ड नहीं है।</p>
+            ) : (
+              recentLogins.map((item: any, idx: number) => (
+                <div
+                  key={item._id || `${item.loginAt}-${idx}`}
+                  className={cn(
+                    "rounded-lg border p-2.5",
+                    idx === 0
+                      ? "bg-cyan-50/70 dark:bg-cyan-950/30 border-cyan-200 dark:border-cyan-900"
+                      : "bg-slate-50/70 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-800"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-900 dark:text-white truncate">
+                      {item.deviceName || 'Browser / Device'}
+                    </span>
+                    {idx === 0 && (
+                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                        वर्तमान सेशन
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1.5">
+                    <Clock className="h-3 w-3 text-cyan-600 shrink-0" />
+                    <span>{formatFullDayDateTime(item.loginAt)}</span>
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

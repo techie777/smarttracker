@@ -103,7 +103,7 @@ export default function LoginPage() {
   const [selectedRole, setSelectedRole] = useState<RoleType>('admin')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -111,8 +111,21 @@ export default function LoginPage() {
 
   const currentRole = ROLE_OPTIONS.find(r => r.id === selectedRole) || ROLE_OPTIONS[0]
 
-  // पहले से सहेजे गए क्रेडेंशियल्स लोड करें (अगर Remember Me चुना गया था)
+  const getPortalPath = (role?: string) => {
+    if (role === 'cab_vendor' || role === 'driver') return '/driver'
+    if (role === 'milk_vendor') return '/dashboard/dairy-farming/ledger'
+    if (role === 'home') return '/dashboard/documents'
+    return '/dashboard'
+  }
+
+  // अगर पहले से सक्रिय सेशन मौजूद है (PWA री-ओपन पर), तो दोबारा लॉगिन मांगे बिना सीधे पोर्टल खोलें
   useEffect(() => {
+    getSession().then((existing) => {
+      if (existing?.user) {
+        router.replace(getPortalPath((existing.user as any).role))
+      }
+    }).catch(() => {})
+
     if (typeof window !== 'undefined') {
       try {
         const lastSaved = localStorage.getItem('smarttracker_last_saved_login')
@@ -125,9 +138,9 @@ export default function LoginPage() {
         }
       } catch (e) {}
     }
-  }, [])
+  }, [router])
 
-  // रोल बदलने पर: यूज़रनेम स्वतः प्रकट न करें (सिर्फ तब भरें जब पहले सुरक्षित किया गया हो)
+  // रोल बदलने पर: उस रोल के लिए सहेजे गए क्रेडेंशियल्स लोड करें
   const handleRoleChange = (roleId: RoleType) => {
     setSelectedRole(roleId)
     setError('')
@@ -147,10 +160,8 @@ export default function LoginPage() {
       } catch (e) {}
     }
 
-    // नया रोल चुनने पर इनपुट खाली रखें ताकि वेंडर स्वयं दर्ज करे
     setUsername('')
     setPassword('')
-    setRememberMe(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -187,7 +198,7 @@ export default function LoginPage() {
           setError('यूज़रनेम मौजूद नहीं है या पासवर्ड गलत है (User does not exist or incorrect username/password)।')
         }
       } else {
-        // सफल लॉगिन पर: अगर Remember Me चेक है तो क्रेडेंशियल्स सुरक्षित करें, अन्यथा हटाएं
+        // सफल लॉगिन पर: अगर Remember Me चेक है तो क्रेडेंशियल्स और ब्राउज़र Password Manager दोनों में सुरक्षित करें
         if (typeof window !== 'undefined') {
           try {
             if (rememberMe) {
@@ -198,6 +209,17 @@ export default function LoginPage() {
               })
               localStorage.setItem(`smarttracker_saved_cred_${selectedRole}`, credObj)
               localStorage.setItem('smarttracker_last_saved_login', credObj)
+
+              // Trigger native Browser/Chrome Password Manager save prompt if supported
+              const PasswordCred = (window as any).PasswordCredential
+              if (PasswordCred && navigator.credentials?.store) {
+                const cred = new PasswordCred({
+                  id: username.trim(),
+                  password,
+                  name: username.trim(),
+                })
+                navigator.credentials.store(cred).catch(() => {})
+              }
             } else {
               localStorage.removeItem(`smarttracker_saved_cred_${selectedRole}`)
               localStorage.removeItem('smarttracker_last_saved_login')
@@ -205,19 +227,10 @@ export default function LoginPage() {
           } catch (e) {}
         }
 
-        // सेशन से रोल जांच कर सही पेज पर रीडायरेक्ट करें
+        // सेशन से रोल जांच कर सही पेज पर रीडायरेक्ट करें (replace ताकि बैक करने पर फिर लॉगिन न खुले)
         const session = await getSession()
         const userRole = session?.user?.role || selectedRole
-
-        if (userRole === 'cab_vendor' || userRole === 'driver') {
-          router.push('/driver')
-        } else if (userRole === 'milk_vendor') {
-          router.push('/dashboard/dairy-farming/ledger')
-        } else if (userRole === 'home') {
-          router.push('/dashboard/documents')
-        } else {
-          router.push('/dashboard')
-        }
+        router.replace(getPortalPath(userRole))
       }
     } catch (err: any) {
       if (err?.message?.startsWith('ROLE_MISMATCH:')) {
@@ -281,15 +294,19 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* 2. क्रेडेंशियल्स फ़ॉर्म (Clean Form Fields) */}
-        <form onSubmit={handleSubmit} className="space-y-3 pt-0.5">
+        {/* 2. क्रेडेंशियल्स फ़ॉर्म (Chrome / Android Password Manager Autocomplete Ready) */}
+        <form method="post" autoComplete="on" onSubmit={handleSubmit} className="space-y-3 pt-0.5">
           <div className="space-y-1">
             <Label htmlFor="username" className="text-xs font-bold text-slate-700">
               यूज़रनेम (Username)
             </Label>
             <Input
               id="username"
+              name="username"
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
               placeholder="यूज़रनेम दर्ज करें"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -305,7 +322,9 @@ export default function LoginPage() {
             <div className="relative">
               <Input
                 id="password"
+                name="password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 placeholder="पासवर्ड दर्ज करें"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

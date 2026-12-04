@@ -3,6 +3,15 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import clientPromise from '@/lib/db'
 import { verifyDemoCredentials } from '@/lib/demo-auth'
+import { parseDeviceName } from '@/lib/device-info'
+
+const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60
+
+function readHeader(headers: any, key: string): string {
+  if (!headers) return ''
+  if (typeof headers.get === 'function') return headers.get(key) || ''
+  return headers[key] || headers[key.toLowerCase()] || ''
+}
 
 export const authOptions = {
   providers: [
@@ -13,7 +22,7 @@ export const authOptions = {
         password: { label: 'Password', type: 'password' },
         expectedRole: { label: 'Expected Role', type: 'text' }
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.username || !credentials?.password) {
           return null
         }
@@ -65,6 +74,26 @@ export const authOptions = {
             throw new Error(`ROLE_MISMATCH:${actualRole}`)
           }
 
+          // Record real-time login activity (Device Name, Day, Date & Time)
+          try {
+            const ua = readHeader(req?.headers, 'user-agent')
+            const secPlatform = readHeader(req?.headers, 'sec-ch-ua-platform')
+            const secMobile = readHeader(req?.headers, 'sec-ch-ua-mobile')
+            const deviceName = parseDeviceName(ua, secPlatform, secMobile)
+
+            await db.collection('login_logs').insertOne({
+              userId: user._id.toString(),
+              username: user.username,
+              userName: user.profile?.name || user.username,
+              role: actualRole,
+              deviceName,
+              userAgent: ua.slice(0, 300),
+              loginAt: new Date()
+            })
+          } catch (logErr) {
+            console.warn('Login activity logging skipped:', logErr)
+          }
+
           return {
             id: user._id.toString(),
             username: user.username,
@@ -86,6 +115,25 @@ export const authOptions = {
   ],
   session: {
     strategy: 'jwt' as const,
+    maxAge: ONE_YEAR_SECONDS, // Persistent until user explicitly logs out
+    updateAge: 24 * 60 * 60,
+  },
+  jwt: {
+    maxAge: ONE_YEAR_SECONDS,
+  },
+  cookies: {
+    sessionToken: {
+      name: process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('https://')
+        ? '__Secure-next-auth.session-token'
+        : 'next-auth.session-token',
+      options: {
+        httpOnly: true,
+        sameSite: 'lax' as const,
+        path: '/',
+        maxAge: ONE_YEAR_SECONDS,
+        secure: process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('https://'),
+      },
+    },
   },
   callbacks: {
     async jwt({ token, user }: any) {

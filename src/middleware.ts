@@ -2,16 +2,32 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 
+function getHomePathForRole(role?: unknown): string {
+  if (role === 'cab_vendor' || role === 'driver') return '/driver'
+  if (role === 'milk_vendor') return '/dashboard/dairy-farming/ledger'
+  if (role === 'home') return '/dashboard/documents'
+  return '/dashboard'
+}
+
 export async function middleware(request: NextRequest) {
   const token = await getToken({ req: request })
   const { pathname } = request.nextUrl
 
-  // Allow access to login page and API routes
-  if (pathname.startsWith('/login') || pathname.startsWith('/api')) {
+  // Always allow API routes
+  if (pathname.startsWith('/api')) {
     return NextResponse.next()
   }
 
-  // Redirect to login if not authenticated
+  // Persistent PWA UX: if already signed in and opening root '/' or '/login',
+  // jump straight into the user's portal without asking for login again.
+  if (pathname === '/' || pathname.startsWith('/login')) {
+    if (token) {
+      return NextResponse.redirect(new URL(getHomePathForRole(token.role), request.url))
+    }
+    return NextResponse.next()
+  }
+
+  // Redirect unauthenticated users to login
   if (!token) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
@@ -21,6 +37,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/',
+    '/login',
     '/dashboard',
     '/dashboard/:path*',
     '/driver',

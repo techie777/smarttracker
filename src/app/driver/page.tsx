@@ -21,7 +21,7 @@ import { EarningRepository, CollectionRepository, DailyLogRepository, ChallanRep
 import { getMockRecords, mergeWithMock, saveMockRecord, reconcileLoan, reconcileFleetFinances } from '@/lib/mock-cache'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
-import { formatDateDDMMYYYY, formatWorkingHours, formatStopwatch, formatTime12hIST } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatFullDayDateTime, formatWorkingHours, formatStopwatch, formatTime12hIST } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isAfter, startOfDay, subDays, addDays, parseISO } from 'date-fns'
 import {
@@ -514,7 +514,7 @@ const LedgerRowMobile = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => 
 export default function DriverPage() {
   const { data: session } = useSession()
   const { isInstallable, isInstalled, isIOS, showGuideModal, setShowGuideModal, promptInstall } = usePwaInstall()
-  const [activeTab, setActiveTab] = useState<'overview' | 'dailyRun' | 'challans' | 'ledger' | 'vehicle' | 'loan' | 'documents' | 'serviceBook' | 'creditCard'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'dailyRun' | 'challans' | 'ledger' | 'vehicle' | 'loan' | 'documents' | 'serviceBook' | 'creditCard' | 'recentLogins'>('overview')
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [ledgerTab, setLedgerTab] = useState<'daily' | 'monthly'>('daily')
   const [driverData, setDriverData] = useState<any>(null)
@@ -3190,6 +3190,83 @@ export default function DriverPage() {
     </div>
   );
 
+  const recentLogins = Array.isArray(driverData?.recentLogins) ? driverData.recentLogins : [];
+
+  const recentLoginsView = (
+    <div className="space-y-4 pb-6">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4">
+        <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+              <Smartphone className="h-4.5 w-4.5 text-cyan-600 shrink-0" />
+              <span>रीसेंट लॉगिन (Recent Login)</span>
+            </h2>
+            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+              आपके खाते में हुए लॉगिन — डिवाइस का नाम, दिन व समय
+            </p>
+          </div>
+          <Badge className="bg-cyan-50 text-cyan-700 border border-cyan-200 text-[10px] font-black shrink-0">
+            {recentLogins.length} लॉगिन
+          </Badge>
+        </div>
+
+        {/* Persistent Session Assurance Banner */}
+        <div className="mt-3 rounded-xl bg-emerald-50/90 border border-emerald-200/90 p-3 flex items-start gap-2.5">
+          <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="text-[11px] leading-snug text-emerald-900">
+            <p className="font-black">परमानेंट लॉगिन सेशन सक्रिय (Auto-Stay Logged In)</p>
+            <p className="font-medium text-emerald-800 mt-0.5">
+              जब तक आप खुद लॉगआउट (Logout) बटन नहीं दबाते, ऐप बंद करके दोबारा खोलने पर भी आपसे बार-बार लॉगिन नहीं मांगेगा।
+            </p>
+          </div>
+        </div>
+
+        {recentLogins.length === 0 ? (
+          <div className="py-10 text-center space-y-2">
+            <div className="h-11 w-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <p className="text-xs font-bold text-slate-600">अभी तक कोई लॉगिन रिकॉर्ड नहीं है</p>
+            <p className="text-[11px] text-slate-400">अगले लॉगिन से डिवाइस नाम, दिन और समय यहाँ दिखेगा।</p>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            {recentLogins.map((item: any, idx: number) => (
+              <div
+                key={item._id || `${item.loginAt}-${idx}`}
+                className={cn(
+                  "rounded-xl border p-3 transition-colors",
+                  idx === 0
+                    ? "bg-cyan-50/60 border-cyan-200/90"
+                    : "bg-slate-50/70 border-slate-200/70"
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-black text-slate-900 break-words">
+                        {item.deviceName || 'Mobile / Browser'}
+                      </span>
+                      {idx === 0 && (
+                        <Badge className="bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0 h-4 shrink-0">
+                          वर्तमान सेशन
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-600 mt-1 flex items-center gap-1.5">
+                      <Clock className="h-3 w-3 text-cyan-600 shrink-0" />
+                      <span>{formatFullDayDateTime(item.loginAt)}</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   const menuItems = [
     { 
       id: 'overview', 
@@ -3272,6 +3349,15 @@ export default function DriverPage() {
       desc: 'मासिक ₹13,950 EMI व लोन स्थिति',
       icon: History, 
       color: 'bg-violet-100 text-violet-700' 
+    },
+    { 
+      id: 'recentLogins', 
+      label: 'रीसेंट लॉगिन (Recent Login)', 
+      emoji: '📱', 
+      desc: 'डिवाइस नाम, दिन व लॉगिन समय',
+      icon: Smartphone, 
+      color: 'bg-cyan-100 text-cyan-700',
+      badge: (driverData?.recentLogins?.length || 0) > 0 ? String(driverData.recentLogins.length) : undefined
     },
   ];
 
@@ -3583,6 +3669,7 @@ export default function DriverPage() {
           {activeTab === 'ledger' && dailySettlementView}
           {activeTab === 'serviceBook' && serviceBookView}
           {activeTab === 'creditCard' && creditCardView}
+          {activeTab === 'recentLogins' && recentLoginsView}
         </div>
 
 

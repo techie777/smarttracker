@@ -25,6 +25,7 @@ async function ensureDbIndexes(client: MongoClient) {
       db.collection('service_records').createIndex({ vehiclePlate: 1, date: -1 }),
       db.collection('vehicles').createIndex({ driverId: 1 }),
       db.collection('loans').createIndex({ driverId: 1 }),
+      db.collection('login_logs').createIndex({ userId: 1, loginAt: -1 }),
     ])
   } catch {
     // Non-fatal: index creation may be skipped during read-only or build steps

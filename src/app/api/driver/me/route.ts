@@ -42,8 +42,8 @@ export async function GET() {
     const primaryVehicle = vehicles[0] || null
     const vPlate = primaryVehicle?.registrationNumber
 
-    // Fetch daily logs and challans
-    const [dailyLogs, challans] = await Promise.all([
+    // Fetch daily logs, challans, and recent login activity
+    const [dailyLogs, challans, recentLogins] = await Promise.all([
       db.collection('daily_logs').find({
         $or: [
           { driverId: session.user.id },
@@ -51,7 +51,13 @@ export async function GET() {
           ...(vPlate ? [{ vehiclePlate: vPlate }] : [])
         ]
       }).sort({ date: -1 }).toArray(),
-      vPlate ? db.collection('challans').find({ vehiclePlate: vPlate }).sort({ date: -1 }).toArray() : []
+      vPlate ? db.collection('challans').find({ vehiclePlate: vPlate }).sort({ date: -1 }).toArray() : [],
+      db.collection('login_logs').find({
+        $or: [
+          { userId: session.user.id },
+          ...(user.username ? [{ username: String(user.username).toLowerCase() }] : [])
+        ]
+      }).sort({ loginAt: -1 }).limit(20).toArray()
     ])
 
     const activeLoan = loans[0] || null
@@ -66,7 +72,8 @@ export async function GET() {
       earnings: earnings || [],
       collections: collections || [],
       dailyLogs: dailyLogs || [],
-      challans: challans || []
+      challans: challans || [],
+      recentLogins: recentLogins || []
     })
   } catch (error) {
     console.error('Driver self-fetch error:', error)
