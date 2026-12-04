@@ -50,11 +50,14 @@ export async function POST(req: Request) {
 
     // Notify Admin about dairy vendor daily entry
     const formattedDate = formatDateDDMMYYYY(updateData.date)
+    const netVal = Number(updateData.netProfit) || 0
+    const myShare40 = Number(updateData.partner1Share) || Math.round(netVal * 0.40)
+    const sourabhShare60 = Number(updateData.partner2Share) || Math.round(netVal * 0.60)
     await createAdminNotification({
       type: 'dairy',
       priority: 'medium',
       title: `🥛 डेयरी फार्म दैनिक अपडेट (${formattedDate})`,
-      message: `${updateData.loggedBy || 'सौरभ सिंह परमार'} ने ${formattedDate} का डेयरी बहीखाता अपडेट किया: दूध ${updateData.totalLiters || 0} L, कुल बिक्री ₹${(Number(updateData.grossRevenue) || 0).toLocaleString('en-IN')}, चारा/खर्च ₹${(Number(updateData.totalExpense) || 0).toLocaleString('en-IN')}, शुद्ध लाभ ₹${(Number(updateData.netProfit) || 0).toLocaleString('en-IN')} (50% शेयर ₹${(Number(updateData.myShare50) || 0).toLocaleString('en-IN')})।`,
+      message: `${updateData.loggedBy || 'सौरभ सिंह परमार'} ने ${formattedDate} का डेयरी बहीखाता अपडेट किया: दूध ${updateData.totalLiters || 0} L, कुल बिक्री ₹${(Number(updateData.grossRevenue) || 0).toLocaleString('en-IN')}, चारा/खर्च ₹${(Number(updateData.totalExpense) || 0).toLocaleString('en-IN')}, शुद्ध लाभ ₹${netVal.toLocaleString('en-IN')} (40% आपका ₹${myShare40.toLocaleString('en-IN')} / 60% सौरभ ₹${sourabhShare60.toLocaleString('en-IN')})।`,
       targetId: updateData.date,
       targetType: 'dairy',
       vendorName: updateData.loggedBy || 'सौरभ सिंह परमार',

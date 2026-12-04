@@ -66,7 +66,7 @@ interface MenuItem {
 const dairyFarmingItems: MenuItem[] = [
   { 
     name: 'दूध व खर्च हिसाब', 
-    subtitle: 'दैनिक पैदावार, चारा व 50/50 बचत', 
+    subtitle: 'दैनिक पैदावार, चारा व 40/60 बचत', 
     href: '/dashboard/dairy-farming/ledger', 
     icon: Coins, 
     iconBg: 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800', 
@@ -76,12 +76,12 @@ const dairyFarmingItems: MenuItem[] = [
   },
   { 
     name: 'पशु व पूंजी संरचना', 
-    subtitle: '2 भैंसें, कटड़ी व ₹2 लाख पूंजी', 
+    subtitle: '2 भैंसें, ₹1.5L / ₹50k निवेश', 
     href: '/dashboard/dairy-farming/setup', 
     icon: ClipboardList, 
     iconBg: 'bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800', 
     iconColor: 'text-amber-600 dark:text-amber-400', 
-    badge: '50/50', 
+    badge: '40/60', 
     badgeColor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' 
   },
   { 

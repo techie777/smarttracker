@@ -186,8 +186,9 @@ export default function DairySetupPage() {
           </span>
           <p className="text-3xl font-extrabold text-on-surface tracking-tight">₹2,00,000</p>
           <div className="text-xs space-y-0.5 text-on-surface-variant pt-1">
-            <p>1st हिस्सा (आपका): <strong className="text-primary font-bold">₹1,50,000 (75%)</strong></p>
-            <p>2nd हिस्सा (सौरभ सिंह परमार): <strong className="text-amber-600 font-bold">₹50,000 (25%)</strong></p>
+            <p>मेरा निवेश (आपका): <strong className="text-primary font-bold">₹1,50,000</strong></p>
+            <p>सौरभ सिंह परमार: <strong className="text-amber-600 font-bold">₹50,000</strong></p>
+            <p className="text-[11px] text-emerald-700 font-bold pt-0.5">मुनाफ़ा (खर्च बाद): 40% आपका / 60% सौरभ</p>
           </div>
         </div>
 

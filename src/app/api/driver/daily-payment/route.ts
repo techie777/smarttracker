@@ -203,6 +203,14 @@ export async function DELETE(request: NextRequest) {
       })
     ])
 
+    // Clear active shift timer if it belongs to this deleted date
+    if (rider?.activeShiftTimer?.date === dateStr) {
+      await db.collection('users').updateOne(
+        { _id: userId },
+        { $set: { activeShiftTimer: { isRunning: false, date: dateStr }, updatedAt: new Date() } }
+      )
+    }
+
     // Recalculate vehicle's latest odometer if logs remain
     if (vehicle) {
       const latestLog = await db.collection('daily_logs')

@@ -53,7 +53,7 @@ import {
 import { DailyLogRepository, VehicleRepository, RiderRepository } from '@/lib/repository'
 import { DailyLog } from '@/types'
 import { format, subDays, addDays, isAfter, isBefore, parseISO } from 'date-fns'
-import { formatDateDDMMYYYY, formatFullDayDateTime } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatFullDayDateTime, formatWorkingHours, formatTime12hIST } from '@/lib/date-format'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { cn } from '@/lib/utils'
 
@@ -329,6 +329,7 @@ function DailyLogsContent() {
     let totalMaint = 0
     let totalToll = 0
     let totalKmRun = 0
+    let totalWorkingSeconds = 0
     let targetsAchieved = 0
 
     filteredLogs.forEach(l => {
@@ -345,6 +346,7 @@ function DailyLogsContent() {
       totalToll += (l.expenses?.toll || 0)
 
       totalKmRun += (l.totalKm || 0)
+      totalWorkingSeconds += (Number(l.workingSeconds) || ((Number(l.workingMinutes) || 0) * 60))
       if (l.targetAchieved) targetsAchieved++
     })
 
@@ -366,6 +368,7 @@ function DailyLogsContent() {
       totalMaint,
       totalToll,
       totalKmRun,
+      totalWorkingSeconds,
       netOperatingProfit,
       earningPerKm,
       expensePerKm,
@@ -597,7 +600,10 @@ function DailyLogsContent() {
             </div>
             <div className="mt-2">
               <p className="text-2xl sm:text-3xl font-mono font-bold text-on-surface">{summary.totalKmRun} KM</p>
-              <p className="text-[11px] text-on-surface-variant font-medium mt-0.5">{summary.count} Shifts Logged</p>
+              <p className="text-[11px] text-on-surface-variant font-medium mt-0.5">
+                {summary.count} Shifts Logged
+                {summary.totalWorkingSeconds > 0 && ` · ⏱️ Duty: ${formatWorkingHours(summary.totalWorkingSeconds)}`}
+              </p>
             </div>
           </div>
 
@@ -872,7 +878,7 @@ function DailyLogsContent() {
                           </div>
                         </td>
 
-                        {/* Distance */}
+                        {/* Distance & Duty Hours */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           {(log as any).isOffDuty ? (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
@@ -884,6 +890,16 @@ function DailyLogsContent() {
                               <div className="text-[11px] font-mono text-on-surface-variant/70 mt-0.5">
                                 {log.startKm?.toLocaleString()} → {log.endKm?.toLocaleString()}
                               </div>
+                              {(Number(log.workingSeconds) > 0 || Number(log.workingMinutes) > 0) && (
+                                <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                                  <span>⏱️ {formatWorkingHours(Number(log.workingSeconds) > 0 ? log.workingSeconds : log.workingMinutes, !(Number(log.workingSeconds) > 0))}</span>
+                                  {log.dutyStartTime && log.dutyEndTime && (
+                                    <span className="text-indigo-500 font-medium">
+                                      ({formatTime12hIST(log.dutyStartTime)} - {formatTime12hIST(log.dutyEndTime)})
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </>
                           )}
                         </td>
@@ -1974,6 +1990,43 @@ function DailyLogsContent() {
                   </div>
                 </div>
               </div>
+
+              {/* 2B. Duty Working Hours Section */}
+              {(Number(activeLog.workingSeconds) > 0 || Number(activeLog.workingMinutes) > 0) && (() => {
+                const wSec = Number(activeLog.workingSeconds) || ((Number(activeLog.workingMinutes) || 0) * 60)
+                const wLabel = formatWorkingHours(wSec)
+                const wDecimal = (wSec / 3600).toFixed(2)
+                return (
+                  <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5">
+                        <Clock className="h-4 w-4 text-indigo-600" /> ड्यूटी वर्किंग आवर्स (Duty Hours)
+                      </p>
+                      <span className="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
+                        {wDecimal} घंटे
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2.5 text-center">
+                      <div className="bg-white p-3 rounded-xl border border-indigo-100">
+                        <p className="text-[10px] font-black uppercase text-slate-400">शुरू समय (Start)</p>
+                        <p className="font-black font-mono text-slate-900 text-sm mt-1">
+                          {activeLog.dutyStartTime ? formatTime12hIST(activeLog.dutyStartTime) : '--'}
+                        </p>
+                      </div>
+                      <div className="bg-white p-3 rounded-xl border border-indigo-100">
+                        <p className="text-[10px] font-black uppercase text-slate-400">समाप्ति समय (Stop)</p>
+                        <p className="font-black font-mono text-slate-900 text-sm mt-1">
+                          {activeLog.dutyEndTime ? formatTime12hIST(activeLog.dutyEndTime) : '--'}
+                        </p>
+                      </div>
+                      <div className="bg-indigo-600 text-white p-3 rounded-xl shadow-xs">
+                        <p className="text-[10px] font-black uppercase text-indigo-100">कुल ड्यूटी समय</p>
+                        <p className="font-black font-mono text-base mt-1">{wLabel}</p>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
 
               {/* 3. Earnings & Target Comparison */}
               <div className="bg-emerald-50/50 border border-emerald-200/80 p-4 rounded-2xl space-y-2.5">

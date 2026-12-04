@@ -41,7 +41,7 @@ const DEFAULT_SYSTEM_USERS = [
     name: 'सौरभ सिंह परमार',
     role: 'milk_vendor',
     phone: '+91 98260 00000',
-    assignedAsset: 'डेयरी फार्म (2 भैंस + 2 कटड़ी - 50/50)',
+    assignedAsset: 'डेयरी फार्म (2 भैंस + 2 कटड़ी - 40/60)',
     status: 'active'
   },
   {

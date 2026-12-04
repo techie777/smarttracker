@@ -149,11 +149,38 @@ export async function POST(request: NextRequest) {
       const client = await clientPromise
       const db = client.db('smarttracker')
 
+      // Preserve any tracked shift-timer duty hours if not overridden
+      const existingShiftLog = await db.collection('daily_logs').findOne({
+        vehiclePlate: logRecord.vehiclePlate,
+        date: logRecord.date
+      })
+
+      const resolvedWorkingSeconds = Number(body.workingSeconds ?? existingShiftLog?.workingSeconds ?? 0)
+      const resolvedWorkingMinutes = body.workingMinutes !== undefined
+        ? Number(body.workingMinutes)
+        : (existingShiftLog?.workingMinutes ?? (resolvedWorkingSeconds > 0 ? Math.max(1, Math.round(resolvedWorkingSeconds / 60)) : 0))
+      const resolvedWorkingHours = body.workingHours !== undefined
+        ? Number(body.workingHours)
+        : (existingShiftLog?.workingHours ?? (resolvedWorkingSeconds > 0 ? Number((resolvedWorkingSeconds / 3600).toFixed(2)) : 0))
+
+      const enrichedLogRecord: any = {
+        ...logRecord,
+        ...(resolvedWorkingSeconds > 0 || resolvedWorkingMinutes > 0 ? {
+          workingSeconds: resolvedWorkingSeconds,
+          workingMinutes: resolvedWorkingMinutes,
+          workingHours: resolvedWorkingHours,
+          workingDurationLabel: body.workingDurationLabel || existingShiftLog?.workingDurationLabel || '',
+          dutyStartTime: body.dutyStartTime || existingShiftLog?.dutyStartTime || '',
+          dutyEndTime: body.dutyEndTime || existingShiftLog?.dutyEndTime || '',
+          dutySessions: Array.isArray(body.dutySessions) ? body.dutySessions : (existingShiftLog?.dutySessions || [])
+        } : {})
+      }
+
       // Upsert: One log per vehicle per date
       const result = await db.collection('daily_logs').findOneAndUpdate(
         { vehiclePlate: logRecord.vehiclePlate, date: logRecord.date },
         { 
-          $set: logRecord,
+          $set: enrichedLogRecord,
           $setOnInsert: { createdAt: new Date() }
         },
         { upsert: true, returnDocument: 'after' }

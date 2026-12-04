@@ -210,26 +210,26 @@ export default function DairyTargetsPage() {
           </div>
         </div>
 
-        {/* 50-50 बंटवारा रेक्टेंगल पट्टी (Rectangle with Little Corner) */}
+        {/* 40-60 बंटवारा रेक्टेंगल पट्टी (सभी खर्चों के बाद) */}
         <div className="bg-surface-container-low rounded-lg p-3.5 border border-outline/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <HeartHandshake className="w-4 h-4 text-primary shrink-0" />
             <div>
               <span className="text-xs font-bold text-on-surface block">
-                50% - 50% शुद्ध मुनाफा बंटवारा
+                40% - 60% शुद्ध मुनाफा बंटवारा (सभी खर्चों के बाद)
               </span>
-              <p className="text-[11px] text-on-surface-variant">मासिक ₹48,000 में दोनों पक्षों का आधा-आधा हिस्सा</p>
+              <p className="text-[11px] text-on-surface-variant">मासिक ₹48,000 में आपका 40% व सौरभ सिंह का 60% हिस्सा (निवेश: ₹1,50,000 / ₹50,000)</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="bg-surface px-3 py-1.5 rounded-md border border-primary/20 text-center">
-              <span className="text-[10px] text-on-surface-variant block">आपका 50%</span>
-              <strong className="text-sm font-bold text-primary font-mono">₹24,000 <span className="text-[10px] font-normal">/माह</span></strong>
+              <span className="text-[10px] text-on-surface-variant block">आपका 40%</span>
+              <strong className="text-sm font-bold text-primary font-mono">₹19,200 <span className="text-[10px] font-normal">/माह</span></strong>
             </div>
             <div className="bg-surface px-3 py-1.5 rounded-md border border-amber-500/20 text-center">
-              <span className="text-[10px] text-on-surface-variant block">सौरभ 50%</span>
-              <strong className="text-sm font-bold text-amber-700 font-mono">₹24,000 <span className="text-[10px] font-normal">/माह</span></strong>
+              <span className="text-[10px] text-on-surface-variant block">सौरभ 60%</span>
+              <strong className="text-sm font-bold text-amber-700 font-mono">₹28,800 <span className="text-[10px] font-normal">/माह</span></strong>
             </div>
           </div>
         </div>

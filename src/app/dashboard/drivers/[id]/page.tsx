@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useSyncRegistry } from '@/hooks/use-sync'
-import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatWorkingHours } from '@/lib/date-format'
 
 interface DriverKYCDoc {
   id: string
@@ -451,6 +451,13 @@ export default function DriverProfilePage() {
                       <span className="font-mono font-bold text-on-surface text-sm">{shift.totalKm || 0} KM</span>
                       {shift.endKm > 0 && (
                         <span className="text-on-surface-variant/60 font-mono text-xs ml-2">({shift.startKm} → {shift.endKm})</span>
+                      )}
+                      {(Number(shift.workingSeconds) > 0 || Number(shift.workingMinutes) > 0) && (
+                        <div className="mt-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                            ⏱️ {formatWorkingHours(Number(shift.workingSeconds) > 0 ? shift.workingSeconds : shift.workingMinutes, !(Number(shift.workingSeconds) > 0))} ड्यूटी
+                          </span>
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap font-mono font-bold text-emerald-600 text-sm">

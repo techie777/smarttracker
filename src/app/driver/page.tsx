@@ -15,13 +15,13 @@ import {
   CreditCard, Upload, Download, Eye, X, FileMinus, Fingerprint, LucideIcon, Phone, Mail,
   Gauge, ShieldAlert, AlertTriangle, ExternalLink, Fuel, Wrench, Image as ImageIcon,
     Menu, Award, Sparkles, ArrowLeft, Trash2, Plus, Clock, Minus, Type, Pencil, RotateCcw,
-  CheckCircle2, Smartphone, Target
+  CheckCircle2, Smartphone, Target, Play, Square, Timer
 } from 'lucide-react'
 import { EarningRepository, CollectionRepository, DailyLogRepository, ChallanRepository } from '@/lib/repository'
 import { getMockRecords, mergeWithMock, saveMockRecord, reconcileLoan, reconcileFleetFinances } from '@/lib/mock-cache'
 import { useSyncRegistry } from '@/hooks/use-sync'
 import { usePwaInstall, PwaInstallModal } from '@/hooks/use-pwa-install'
-import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatWorkingHours, formatStopwatch, formatTime12hIST } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isAfter, startOfDay, subDays, addDays, parseISO } from 'date-fns'
 import {
@@ -78,6 +78,91 @@ const HeroDigitalWatch = memo(function HeroDigitalWatch() {
         {format(tick, 'mm')}{' '}
         <span className="text-[10px] font-bold text-indigo-200">{format(tick, 'a')}</span>
       </span>
+    </div>
+  )
+})
+
+const HeroShiftTimer = memo(function HeroShiftTimer({
+  activeTimer,
+  todayWorkingSeconds,
+  isToggling,
+  onStart,
+  onStop
+}: {
+  activeTimer: any
+  todayWorkingSeconds: number
+  isToggling: boolean
+  onStart: () => void
+  onStop: () => void
+}) {
+  const isRunning = Boolean(activeTimer?.isRunning && activeTimer?.startedAt)
+  const [elapsedSec, setElapsedSec] = useState<number>(0)
+
+  useEffect(() => {
+    if (!isRunning || !activeTimer?.startedAt) {
+      setElapsedSec(0)
+      return
+    }
+    const startMs = new Date(activeTimer.startedAt).getTime()
+    const compute = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      const runningDelta = Math.max(0, Math.floor((Date.now() - startMs) / 1000))
+      setElapsedSec((Number(todayWorkingSeconds) || 0) + runningDelta)
+    }
+    compute()
+    const id = setInterval(compute, 1000)
+    document.addEventListener('visibilitychange', compute)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', compute)
+    }
+  }, [isRunning, activeTimer?.startedAt, todayWorkingSeconds])
+
+  if (isRunning) {
+    return (
+      <div className="inline-flex items-center gap-2 bg-slate-950/50 backdrop-blur-xs border border-emerald-400/50 rounded-lg px-2.5 py-1 shadow-sm">
+        <span className="h-2 w-2 rounded-full bg-rose-400 animate-ping shrink-0" />
+        <div className="flex flex-col leading-none">
+          <span className="text-[9px] font-bold text-emerald-300 uppercase tracking-wider">ड्यूटी चालू</span>
+          <span
+            suppressHydrationWarning
+            className="font-mono tabular-nums text-xs sm:text-sm font-black text-white tracking-wider mt-0.5"
+          >
+            {formatStopwatch(elapsedSec)}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={isToggling}
+          onClick={onStop}
+          className="ml-1 h-7 px-2.5 rounded-md bg-rose-500 hover:bg-rose-600 text-white font-black text-[11px] inline-flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-60"
+          title="शिफ्ट खत्म होने पर ड्यूटी स्टॉप करें"
+        >
+          <Square className="w-3 h-3 fill-current" />
+          <span>{isToggling ? '...' : 'Stop'}</span>
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="inline-flex items-center gap-1.5 flex-wrap">
+      <button
+        type="button"
+        disabled={isToggling}
+        onClick={onStart}
+        className="h-8 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-black text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95 transition-all disabled:opacity-60"
+        title="काम शुरू करते ही स्टार्ट करें"
+      >
+        <Play className="w-3.5 h-3.5 fill-current" />
+        <span>{isToggling ? 'शुरू...' : (todayWorkingSeconds > 0 ? 'फिर शुरू करें' : 'ड्यूटी शुरू करें')}</span>
+      </button>
+      {todayWorkingSeconds > 0 && (
+        <span className="inline-flex items-center gap-1 bg-slate-950/35 border border-white/25 text-white text-[11px] font-bold px-2 py-1 rounded-md">
+          <Timer className="w-3 h-3 text-emerald-300" />
+          <span>{formatWorkingHours(todayWorkingSeconds)}</span>
+        </span>
+      )}
     </div>
   )
 })
@@ -144,8 +229,15 @@ const LedgerRow = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
       return (
          <tr className="hover:bg-slate-50/80 transition-colors group">
             <td className="px-4 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
-                {formatDateDDMMYYYY(day.date)}
-                {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
+                <div className="flex items-center gap-1.5">
+                  <span>{formatDateDDMMYYYY(day.date)}</span>
+                  {day.isToday && <Badge className="bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
+                </div>
+                {(day.workingSeconds > 0 || day.workingMinutes > 0) && (
+                  <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                    ⏱️ {formatWorkingHours(day.workingSeconds > 0 ? day.workingSeconds : day.workingMinutes, day.workingSeconds <= 0)} ड्यूटी
+                  </span>
+                )}
             </td>
             <td className="px-4 py-3.5 whitespace-nowrap">
                 {renderTargetBadge()}
@@ -192,9 +284,16 @@ const LedgerRow = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => {
    return (
       <tr className="hover:bg-slate-50/80 transition-colors group">
          <td className="px-4 py-3.5 font-bold text-slate-800 text-xs sm:text-sm whitespace-nowrap">
-             {formatDateDDMMYYYY(day.date)}
-             {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
-             {!day.isToday && day.dayEarned === 0 && <Badge className="ml-1.5 bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+             <div>
+               {formatDateDDMMYYYY(day.date)}
+               {day.isToday && <Badge className="ml-1.5 bg-primary text-white border-0 text-[9px] px-2 py-0">TODAY</Badge>}
+               {!day.isToday && day.dayEarned === 0 && <Badge className="ml-1.5 bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+             </div>
+             {(day.workingSeconds > 0 || day.workingMinutes > 0) && (
+               <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                 ⏱️ {formatWorkingHours(day.workingSeconds > 0 ? day.workingSeconds : day.workingMinutes, day.workingSeconds <= 0)} ड्यूटी
+               </span>
+             )}
          </td>
          <td className="px-4 py-3.5 whitespace-nowrap">
              {renderTargetBadge()}
@@ -323,9 +422,16 @@ const LedgerRowMobile = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => 
                      लक्ष्य अंतर: -₹{Math.abs(day.targetDifference).toLocaleString('en-IN')} ({day.dayEarned.toLocaleString('en-IN')}/₹2,000)
                   </span>
                )}
-               <span className="font-extrabold text-emerald-600 flex items-center gap-1 shrink-0">
-                  <CheckCircle className="h-3 w-3" /> दर्ज
-               </span>
+               <div className="flex items-center gap-1.5 shrink-0">
+                  {(day.workingSeconds > 0 || day.workingMinutes > 0) && (
+                    <span className="font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded text-[10px]">
+                      ⏱️ {formatWorkingHours(day.workingSeconds > 0 ? day.workingSeconds : day.workingMinutes, day.workingSeconds <= 0)}
+                    </span>
+                  )}
+                  <span className="font-extrabold text-emerald-600 flex items-center gap-1">
+                    <CheckCircle className="h-3 w-3" /> दर्ज
+                  </span>
+               </div>
             </div>
          </div>
       )
@@ -334,12 +440,17 @@ const LedgerRowMobile = memo(({ day, onPay, onOpenEdit, onOpenDelete }: any) => 
    return (
       <div className="p-3.5 space-y-2 hover:bg-slate-50/70 transition-colors">
          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
                <span className="font-extrabold text-slate-900 text-xs">{formatDateDDMMYYYY(day.date)}</span>
                {day.isToday && <Badge className="bg-primary text-white border-0 text-[9px] px-1.5 py-0">TODAY</Badge>}
                {!day.isToday && <Badge className="bg-rose-100 text-rose-700 border-0 text-[9px] px-1.5 py-0 font-bold">DUE</Badge>}
+               {(day.workingSeconds > 0 || day.workingMinutes > 0) && (
+                 <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                   ⏱️ {formatWorkingHours(day.workingSeconds > 0 ? day.workingSeconds : day.workingMinutes, day.workingSeconds <= 0)}
+                 </span>
+               )}
             </div>
-            <span className="text-[11px] font-bold text-rose-600">काम दर्ज नहीं (0/₹2,000)</span>
+            <span className="text-[11px] font-bold text-rose-600 shrink-0">काम दर्ज नहीं</span>
          </div>
          <div className="flex items-center gap-1.5 w-full">
             <div className="relative flex-1 min-w-0">
@@ -632,6 +743,7 @@ export default function DriverPage() {
   const [isDeletingDay, setIsDeletingDay] = useState(false)
   const [isSavingLedgerEdit, setIsSavingLedgerEdit] = useState(false)
   const [confirmShiftDelete, setConfirmShiftDelete] = useState(false)
+  const [isTogglingTimer, setIsTogglingTimer] = useState(false)
 
   // Font scale (default 110%)
   const [fontScale, setFontScale] = useState<number>(110)
@@ -1256,6 +1368,55 @@ export default function DriverPage() {
     }
   }
 
+  const handleShiftTimerToggle = async (action: 'start' | 'stop', customDateStr?: string) => {
+    setIsTogglingTimer(true)
+    try {
+      const targetDate = customDateStr || format(currentTime, 'yyyy-MM-dd')
+      const res = await fetch('/api/driver/shift-timer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, date: targetDate })
+      })
+      if (res.ok) {
+        const result = await res.json()
+        setDriverData((prev: any) => {
+          if (!prev) return prev
+          let updatedLogs = [...(prev.dailyLogs || [])]
+          if (action === 'stop' && result.dutyRecord) {
+            const dr = result.dutyRecord
+            const idx = updatedLogs.findIndex((l: any) => l.date === dr.date || l.date?.startsWith(dr.date))
+            if (idx !== -1) {
+              updatedLogs[idx] = { ...updatedLogs[idx], ...dr }
+            } else {
+              updatedLogs.unshift({
+                _id: 'timer_' + dr.date,
+                vehiclePlate: prev.vehicle?.registrationNumber || 'MP09DS6685',
+                driverId: session?.user?.id || '',
+                driverName: prev.profile?.name || session?.user?.name || 'Driver',
+                ...dr,
+                totalKm: 0,
+                earnings: { total: 0 },
+                expenses: { total: 0 },
+                netProfit: 0,
+                status: 'in_progress'
+              })
+            }
+          }
+          return {
+            ...prev,
+            profile: prev.profile ? { ...prev.profile, activeShiftTimer: result.activeShiftTimer } : prev.profile,
+            dailyLogs: updatedLogs
+          }
+        })
+        await fetchDriverData(true)
+      }
+    } catch (e) {
+      console.error('Failed to toggle shift duty timer:', e)
+    } finally {
+      setIsTogglingTimer(false)
+    }
+  }
+
   const handleLogout = () => signOut({ callbackUrl: '/login' })
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0)
 
@@ -1339,6 +1500,10 @@ export default function DriverPage() {
         dailyTarget,
         targetDifference,
         isTargetMet,
+        workingSeconds: Number(matchingLog?.workingSeconds) || 0,
+        workingMinutes: Number(matchingLog?.workingMinutes) || 0,
+        dutyStartTime: matchingLog?.dutyStartTime || '',
+        dutyEndTime: matchingLog?.dutyEndTime || '',
         payment: { status: paid >= dailyRent ? 'paid' : (paid > 0 ? 'partial' : 'unpaid') }
       }
     })
@@ -1376,12 +1541,15 @@ export default function DriverPage() {
         doc.text(`Rider: ${session?.user?.name || 'N/A'}`, 14, 30);
         doc.text(`Month: ${format(new Date(selectedYear, selectedMonth), 'MMMM yyyy')}`, 14, 36);
         
-        const tableColumn = ["Date", "Target vs Earning", "Daily Earning", "Status"];
+        const tableColumn = ["Date", "Duty Hrs", "Target vs Earning", "Daily Earning", "Status"];
         const tableRows = ledgerData
           .filter(day => !day.isFuture)
           .sort((a, b) => a.date.getTime() - b.date.getTime())
           .map(day => [
             format(day.date, 'dd/MM/yyyy'),
+            day.workingSeconds > 0
+              ? formatWorkingHours(day.workingSeconds)
+              : (day.workingMinutes > 0 ? formatWorkingHours(day.workingMinutes, true) : '-'),
             day.isOffDuty 
               ? 'Off Duty' 
               : day.isTargetMet 
@@ -1434,6 +1602,10 @@ export default function DriverPage() {
   const myDailyLogs = driverData?.dailyLogs || [];
   const todayDateStr = format(currentTime, 'yyyy-MM-dd');
   const todayLog = myDailyLogs.find((l: any) => l.date === todayDateStr);
+  const isShiftCompleted = (l: any) => Boolean(l && (l.status !== 'in_progress' || Number(l.earnings?.total) > 0 || Number(l.endKm) > 0 || l.isOffDuty));
+  const hasTodaySubmittedShift = isShiftCompleted(todayLog);
+  const activeShiftTimer = driverData?.profile?.activeShiftTimer || null;
+  const todayTrackedWorkingSec = Number(todayLog?.workingSeconds) || ((Number(todayLog?.workingMinutes) || 0) * 60);
   const myChallans = driverData?.challans || [];
   const pendingChallans = myChallans.filter((c: any) => c.status === 'pending');
   const pendingChallanTotal = pendingChallans.reduce((s: number, c: any) => s + (Number(c.amount) || 0), 0);
@@ -1475,6 +1647,8 @@ export default function DriverPage() {
     if (!l.date) return false;
     return l.date === viewDateStr || l.date.startsWith(viewDateStr);
   });
+  const hasViewSubmittedShift = isShiftCompleted(viewLog);
+  const viewTrackedWorkingSec = Number(viewLog?.workingSeconds) || ((Number(viewLog?.workingMinutes) || 0) * 60);
 
   const rawViewEarning = viewLog?.earnings?.total 
     ?? (driverData?.earnings || []).find((e: any) => {
@@ -1887,41 +2061,57 @@ export default function DriverPage() {
           {/* Date + Status */}
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/85 font-medium">
             <span>{format(viewDate, 'eeee, d MMMM yyyy')} ({isViewingToday ? 'आज' : 'तारीख का ब्योरा'})</span>
-            {viewLog && (
+            {hasViewSubmittedShift && (
               <span className="inline-flex items-center gap-1 bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 px-2 py-0.5 rounded font-bold text-[10px]">
                 ✓ शिफ्ट दर्ज है
               </span>
             )}
+            {!isViewingToday && viewTrackedWorkingSec > 0 && (
+              <span className="inline-flex items-center gap-1 bg-slate-950/35 border border-white/25 text-white px-2 py-0.5 rounded font-bold text-[10px]">
+                ⏱️ ड्यूटी: {formatWorkingHours(viewTrackedWorkingSec)}
+              </span>
+            )}
           </div>
 
-          {/* Main Heading + Vehicle & Compact Single Action Button */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+          {/* Main Heading + Vehicle & Shift Duty Timer + Action Button */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-0.5">
             <div className="space-y-0.5 min-w-0">
               <h2 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-snug">
-                {viewLog ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है ✓` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
+                {hasViewSubmittedShift ? `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} की शिफ्ट दर्ज है ✓` : `${isViewingToday ? "आज" : formatDateDDMMYYYY(viewDate)} का काम दर्ज करें 🚕`}
               </h2>
               <p className="text-xs text-white/80 font-medium truncate">
                 गाड़ी: <strong className="text-white font-extrabold">{driverData?.vehicle?.registrationNumber || session?.user?.assignedVehicleReg || 'MP09DS6685'}</strong> ({driverData?.vehicle?.make || 'Maruti'} {driverData?.vehicle?.model || 'Swift Dzire'})
               </p>
             </div>
 
-            <Button
-              onClick={() => openDailyShiftModal(viewDateStr)}
-              size="sm"
-              className="h-8 rounded-lg bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all self-start sm:self-auto shrink-0"
-            >
-              {viewLog ? (
-                <>
-                  <Pencil className="w-3.5 h-3.5 text-primary" />
-                  <span>{isViewingToday ? "आज का हिसाब एडिट करें" : "इस दिन का हिसाब एडिट करें"}</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="w-3.5 h-3.5 text-primary" />
-                  <span>{isViewingToday ? "आज का काम दर्ज करें" : `${formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
-                </>
-              )}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Live Shift Duty Start / Stop Timer */}
+              <HeroShiftTimer
+                activeTimer={activeShiftTimer}
+                todayWorkingSeconds={todayTrackedWorkingSec}
+                isToggling={isTogglingTimer}
+                onStart={() => handleShiftTimerToggle('start', todayDateStr)}
+                onStop={() => handleShiftTimerToggle('stop')}
+              />
+
+              <Button
+                onClick={() => openDailyShiftModal(viewDateStr)}
+                size="sm"
+                className="h-8 rounded-lg bg-white text-slate-900 hover:bg-slate-100 font-extrabold text-xs gap-1.5 px-3 shadow-sm cursor-pointer active:scale-95 transition-all shrink-0"
+              >
+                {hasViewSubmittedShift ? (
+                  <>
+                    <Pencil className="w-3.5 h-3.5 text-primary" />
+                    <span>{isViewingToday ? "आज का हिसाब एडिट करें" : "इस दिन का हिसाब एडिट करें"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5 text-primary" />
+                    <span>{isViewingToday ? "आज का काम दर्ज करें" : `${formatDateDDMMYYYY(viewDate)} का काम दर्ज करें`}</span>
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -2391,10 +2581,16 @@ export default function DriverPage() {
                         )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-black text-slate-900 text-base">
                             {log.date ? formatDateDDMMYYYY(log.date) : 'Recent Shift'}
                           </p>
+                          {(Number(log.workingSeconds) > 0 || Number(log.workingMinutes) > 0) && (
+                            <Badge className="bg-indigo-100 text-indigo-800 border-0 text-[10px] font-black gap-1">
+                              <Timer className="h-3 w-3" />
+                              <span>{formatWorkingHours(Number(log.workingSeconds) > 0 ? log.workingSeconds : log.workingMinutes, !(Number(log.workingSeconds) > 0))}</span>
+                            </Badge>
+                          )}
                           {log.isOffDuty ? (
                             <Badge className="bg-amber-100 text-amber-800 border-0 text-[9px] font-black">🏖️ HOLIDAY / OFF DUTY</Badge>
                           ) : log.targetAchieved ? (
@@ -2410,6 +2606,7 @@ export default function DriverPage() {
                         ) : (
                           <p className="text-xs text-slate-400 font-mono">
                             Meter: {log.startKm?.toLocaleString()} KM → {log.endKm?.toLocaleString()} KM ({log.totalKm} KM run)
+                            {log.dutyStartTime && log.dutyEndTime ? ` • 🕒 ${formatTime12hIST(log.dutyStartTime)} – ${formatTime12hIST(log.dutyEndTime)}` : ''}
                           </p>
                         )}
                       </div>
@@ -3107,7 +3304,7 @@ export default function DriverPage() {
               onClick={() => openDailyShiftModal(todayDateStr)}
               className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/95 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-primary/20 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
             >
-              {todayLog ? (
+              {hasTodaySubmittedShift ? (
                 <>
                   <Pencil className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden xs:inline">आज का हिसाब एडिट करें</span>
@@ -4232,6 +4429,54 @@ export default function DriverPage() {
                       className="w-36 sm:w-44 h-10 rounded-lg bg-slate-50/70 border border-slate-300 font-bold text-slate-900 text-xs shadow-xs focus:bg-white"
                     />
                   </div>
+
+                  {/* Duty Working Hours Status Card inside Shift Modal */}
+                  {(() => {
+                    const modalLog = myDailyLogs.find((l: any) => l.date && l.date.startsWith(dailyShiftForm.date))
+                    const modalWorkingSec = Number(modalLog?.workingSeconds) || ((Number(modalLog?.workingMinutes) || 0) * 60)
+                    const isTimerRunningForModalDate = Boolean(activeShiftTimer?.isRunning && activeShiftTimer?.date === dailyShiftForm.date)
+
+                    if (!isTimerRunningForModalDate && modalWorkingSec <= 0) return null
+
+                    return (
+                      <div className={cn(
+                        "p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs",
+                        isTimerRunningForModalDate
+                          ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                          : "bg-indigo-50 border-indigo-200 text-indigo-950"
+                      )}>
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-black flex items-center gap-1.5">
+                            <Timer className="h-4 w-4 text-indigo-600 shrink-0" />
+                            <span>
+                              {isTimerRunningForModalDate
+                                ? 'ड्यूटी टाइमर अभी चालू है'
+                                : `ट्रैक्ड ड्यूटी समय: ${formatWorkingHours(modalWorkingSec)}`}
+                            </span>
+                          </p>
+                          <p className="text-[11px] font-semibold opacity-80">
+                            {isTimerRunningForModalDate
+                              ? `शुरू समय: ${formatTime12hIST(activeShiftTimer.firstStartTime || activeShiftTimer.startedAt)} • हिसाब सेव करने से पहले टाइमर स्टॉप करें`
+                              : modalLog?.dutyStartTime && modalLog?.dutyEndTime
+                                ? `${formatTime12hIST(modalLog.dutyStartTime)} से ${formatTime12hIST(modalLog.dutyEndTime)} (${Number((modalWorkingSec / 3600).toFixed(2))} घंटे)`
+                                : `${Number((modalWorkingSec / 3600).toFixed(2))} घंटे शिफ्ट लॉग में दर्ज`}
+                          </p>
+                        </div>
+                        {isTimerRunningForModalDate && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isTogglingTimer}
+                            onClick={() => handleShiftTimerToggle('stop')}
+                            className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-xs gap-1.5 shrink-0 cursor-pointer"
+                          >
+                            <Square className="h-3 w-3 fill-current" />
+                            <span>{isTogglingTimer ? 'सेव हो रहा है...' : 'ड्यूटी स्टॉप करें व जोड़ें'}</span>
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  })()}
 
                   {/* Duty Status Selector: Working vs Holiday / Off Duty */}
                   <div className="bg-slate-100 p-1.5 rounded-xl flex gap-1.5 border border-slate-200">

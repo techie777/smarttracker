@@ -87,7 +87,7 @@ const INITIAL_ROLES: RolePermissionConfig[] = [
     permissions: [
       { key: 'milk_yield_entry', label: 'दैनिक दूध उत्पादन दर्ज करना', description: 'सुबह व शाम का भैंस #1 व भैंस #2 का दूध दर्ज करना', enabled: true },
       { key: 'feed_expense_entry', label: 'दैनिक चारा व आहार खर्च दर्ज करना', description: 'हरा चारा, सूखा चारा व दाना/खली का हिसाब', enabled: true },
-      { key: 'daily_pnl_view', label: 'दैनिक शुद्ध मुनाफा व 50-50 बंटवारा देखना', description: 'दैनिक कमाई, खर्च व पार्टनरशिप हिस्सा देखना', enabled: true },
+      { key: 'daily_pnl_view', label: 'दैनिक शुद्ध मुनाफा व 40-60 बंटवारा देखना', description: 'दैनिक कमाई, खर्च व पार्टनरशिप हिस्सा देखना', enabled: true },
       { key: 'dairy_rd_access', label: 'ज्ञान व R&D नोट्स और PDF रीडर', description: 'वेटरनरी गाइड व पोषण चार्ट ब्राउज़र में पढ़ना', enabled: true },
       { key: 'dairy_targets_view', label: '1-वर्षीय विकास लक्ष्य (8 पशु/60L) देखना', description: 'फार्म के आगामी लक्ष्य व प्रोग्रेस देखना', enabled: true },
       { key: 'cab_fleet_access', label: 'कैब फ्लीट व वाहन व्यवसाय डेटा', description: 'कार फ्लीट या उबर/ओला का डेटा देखना', enabled: false },

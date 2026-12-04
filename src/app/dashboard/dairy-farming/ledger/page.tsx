@@ -65,9 +65,9 @@ export interface DailyDairyLog {
   totalDailyCost: number
   netProfit: number
 
-  // हिस्सेदारी (50% आपका + 50% सौरभ सिंह परमार)
-  partner1Share: number // 50%
-  partner2Share: number // 50%
+  // हिस्सेदारी (सभी खर्चों के बाद 40% आपका + 60% सौरभ सिंह परमार)
+  partner1Share: number // 40%
+  partner2Share: number // 60%
   notes?: string
 }
 
@@ -239,8 +239,8 @@ export default function DairyLedgerPage() {
       miscCost,
       totalCost,
       netProfit,
-      partner1Share: Math.round(netProfit * 0.50 * 10) / 10,
-      partner2Share: Math.round(netProfit * 0.50 * 10) / 10
+      partner1Share: Math.round(netProfit * 0.40 * 10) / 10,
+      partner2Share: Math.round(netProfit * 0.60 * 10) / 10
     }
   }, [formData])
 
@@ -269,8 +269,8 @@ export default function DairyLedgerPage() {
     const gross = monthLogs.reduce((sum, l) => sum + (l.grossRevenue || 0), 0)
     const sold = monthLogs.reduce((sum, l) => sum + (l.soldMilk || 0), 0)
     const net = monthLogs.reduce((sum, l) => sum + (l.netProfit || 0), 0)
-    const partner1 = Math.round(net * 0.50)
-    const partner2 = Math.round(net * 0.50)
+    const partner1 = Math.round(net * 0.40)
+    const partner2 = Math.round(net * 0.60)
     return { gross, sold, net, partner1, partner2, count: monthLogs.length }
   }, [logs, todayISO])
 
@@ -378,7 +378,7 @@ export default function DairyLedgerPage() {
       'तारीख', 'भैंस 1 (लीटर)', 'भैंस 2 (लीटर)', 'बछड़ों का दूध (लीटर)', 
       'बिका दूध (लीटर)', 'भाव (₹/L)', 'कुल कमाई (₹)', 'हरा चारा (₹)', 
       'सूखा चारा (₹)', 'दाना खर्च (₹)', 'कुल चारा खर्च (₹)', 'दवाई/अन्य (₹)', 
-      'कुल खर्च (₹)', 'शुद्ध मुनाफा (₹)', 'आपका हिस्सा 50% (₹)', 'सौरभ सिंह 50% (₹)', 'दर्जकर्ता'
+      'कुल खर्च (₹)', 'शुद्ध मुनाफा (₹)', 'आपका हिस्सा 40% (₹)', 'सौरभ सिंह 60% (₹)', 'दर्जकर्ता'
     ]
     const rows = logs.map(l => [
       l.date,
@@ -435,7 +435,7 @@ export default function DairyLedgerPage() {
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                 <span>2 भैंसें</span>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-bold">50/50 पार्टनरशिप</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold">40/60 पार्टनरशिप</span>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-200 dark:border-teal-800">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -581,11 +581,11 @@ export default function DairyLedgerPage() {
           </div>
         </div>
 
-        {/* मीट्रिक 2: आज का शुद्ध मुनाफा (50/50) */}
+        {/* मीट्रिक 2: आज का शुद्ध मुनाफा (40/60) */}
         <div className="bg-white dark:bg-slate-900 rounded-md p-3.5 sm:p-4 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              शुद्ध मुनाफा (50/50)
+              शुद्ध मुनाफा (40/60)
             </span>
             <span className="text-xs">💰</span>
           </div>
@@ -594,7 +594,7 @@ export default function DairyLedgerPage() {
               +₹{(todayLog?.netProfit || 0).toLocaleString()}
             </p>
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-              {todayLog ? `आपका ₹${todayLog.partner1Share} • पार्टनर ₹${todayLog.partner2Share}` : 'पार्टनरशिप 50/50'}
+              {todayLog ? `आपका ₹${todayLog.partner1Share} • पार्टनर ₹${todayLog.partner2Share}` : 'लाभ: 40% आपका / 60% सौरभ'}
             </p>
           </div>
         </div>
@@ -723,13 +723,13 @@ export default function DairyLedgerPage() {
           </div>
         </div>
 
-        {/* कार्ड 2: 50-50 पार्टनरशिप संरचना (Capital & 50/50 Shares) */}
+        {/* कार्ड 2: पूंजी निवेश व 40/60 मुनाफ़ा पार्टनरशिप */}
         <div className="bg-white dark:bg-slate-900 rounded-md p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
               <span className="text-base">🤝</span>
               <h3 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                50/50 पार्टनरशिप
+                पार्टनरशिप (लाभ: 40% / 60%)
               </h3>
             </div>
             <span className="text-xs font-black text-primary bg-primary/10 px-2 py-0.5 rounded font-mono">
@@ -739,21 +739,24 @@ export default function DairyLedgerPage() {
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div className="bg-primary/5 rounded p-3 border border-primary/20 space-y-1">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">आपका हिस्सा (50%)</span>
-              <p className="text-lg font-black text-primary font-mono">₹1,00,000</p>
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">आपका निवेश</span>
+              <p className="text-lg font-black text-primary font-mono">₹1,50,000</p>
               <Badge className="bg-primary text-white text-[9px] font-extrabold border-0 rounded">
-                50% शेयर
+                40% मुनाफ़ा शेयर
               </Badge>
             </div>
 
             <div className="bg-amber-500/5 rounded p-3 border border-amber-500/20 space-y-1">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">सौरभ सिंह (50%)</span>
-              <p className="text-lg font-black text-amber-700 dark:text-amber-400 font-mono">₹1,00,000</p>
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">सौरभ सिंह</span>
+              <p className="text-lg font-black text-amber-700 dark:text-amber-400 font-mono">₹50,000</p>
               <Badge className="bg-amber-500 text-white text-[9px] font-extrabold border-0 rounded">
-                50% शेयर
+                60% मुनाफ़ा शेयर
               </Badge>
             </div>
           </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold pt-0.5">
+            * सभी खर्चों के बाद शुद्ध लाभ बँटवारा: <strong className="text-primary">40% आपका</strong> · <strong className="text-amber-700 dark:text-amber-400">60% सौरभ सिंह</strong>
+          </p>
         </div>
 
       </div>
@@ -794,7 +797,7 @@ export default function DairyLedgerPage() {
                 <th className="px-2.5 py-2.5 whitespace-nowrap">चारा खर्च</th>
                 <th className="px-2.5 py-2.5 whitespace-nowrap">कुल खर्च</th>
                 <th className="px-2.5 py-2.5 whitespace-nowrap">शुद्ध बचत</th>
-                <th className="px-2.5 py-2.5 whitespace-nowrap">50/50 शेयर</th>
+                <th className="px-2.5 py-2.5 whitespace-nowrap">40/60 शेयर</th>
                 <th className="px-2.5 py-2.5 whitespace-nowrap">दर्जकर्ता</th>
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">हटाएं</th>
               </tr>
@@ -899,7 +902,7 @@ export default function DairyLedgerPage() {
               कोई दूध या खर्च रिकॉर्ड उपलब्ध नहीं है (No Data Available)
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-              डेयरी पोर्टल लाइव है। वेंडर द्वारा रोज़ाना दूध उत्पादन व चारा खर्च दर्ज करने के बाद यहाँ पूरा बहीखाता व 50/50 लाभ दिखेगा।
+              डेयरी पोर्टल लाइव है। वेंडर द्वारा रोज़ाना दूध उत्पादन व चारा खर्च दर्ज करने के बाद यहाँ पूरा बहीखाता व 40/60 लाभ दिखेगा।
             </p>
             <div className="mt-4">
               <Button
@@ -1481,15 +1484,15 @@ export default function DairyLedgerPage() {
                   </div>
                 </div>
 
-                {/* 50/50 Split Cards */}
+                {/* 40/60 Split Cards */}
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                   <span className="text-[11px] font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider block mb-2">
-                    💰 50-50 लाभ बंटवारा:
+                    💰 सभी खर्चों के बाद लाभ बंटवारा (40% / 60%):
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-md border-2 border-primary/30 flex items-center justify-between">
                       <span className="text-xs font-black text-primary flex items-center gap-1.5">
-                        <span>👤</span> आपका 50%
+                        <span>👤</span> आपका 40%
                       </span>
                       <span className="text-lg font-black font-mono text-primary bg-primary/10 px-3 py-1 rounded">
                         ₹{modalCalculations.partner1Share}
@@ -1498,7 +1501,7 @@ export default function DairyLedgerPage() {
 
                     <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-md border-2 border-amber-400/30 flex items-center justify-between">
                       <span className="text-xs font-black text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                        <span>🤝</span> सौरभ 50%
+                        <span>🤝</span> सौरभ 60%
                       </span>
                       <span className="text-lg font-black font-mono text-amber-700 dark:text-amber-400 bg-amber-500/10 px-3 py-1 rounded">
                         ₹{modalCalculations.partner2Share}
@@ -1557,7 +1560,7 @@ export default function DairyLedgerPage() {
                   🌾 ₹{modalCalculations.totalCost}
                 </span>
                 <span className="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded border border-emerald-200 dark:border-emerald-800 font-black">
-                  💰 +₹{modalCalculations.netProfit} (50%: ₹{modalCalculations.partner1Share})
+                  💰 +₹{modalCalculations.netProfit} (40%: ₹{modalCalculations.partner1Share})
                 </span>
               </div>
 

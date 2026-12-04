@@ -255,11 +255,11 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">डेयरी फार्म (Dairy Farm)</h3>
-                    <span className="text-[10px] font-bold text-slate-400 font-mono">50/50 पार्टनरशिप · 2+2 पशु</span>
+                    <span className="text-[10px] font-bold text-slate-400 font-mono">40/60 लाभ पार्टनरशिप · 2+2 पशु</span>
                   </div>
                 </div>
                 <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-0 text-[10px] font-bold">
-                  50/50
+                  40/60
                 </Badge>
               </div>
 
@@ -611,7 +611,7 @@ export default function DashboardPage() {
               डेयरी फार्मिंग ऑपरेशन्स (2 भैंसें + 2 कटड़ी)
             </h3>
             <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-              पार्टनरशिप 50/50 · ₹2,00,000 निवेश · दैनिक दूध व चारा बहीखाता
+              पार्टनरशिप 40/60 (आपका ₹1,50,000 · सौरभ ₹50,000 निवेश) · दैनिक दूध व चारा बहीखाता
             </p>
             <div className="flex items-center gap-2 pt-1 flex-wrap">
               <Link href="/dashboard/dairy-farming/ledger">

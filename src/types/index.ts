@@ -91,7 +91,14 @@ export interface DailyLog {
   targetAchieved?: boolean;
   isOffDuty?: boolean;
   offDutyReason?: string;
-  status?: 'submitted' | 'verified' | 'flagged' | 'off_duty' | 'holiday';
+  workingSeconds?: number;
+  workingMinutes?: number;
+  workingHours?: number;
+  workingDurationLabel?: string;
+  dutyStartTime?: string;
+  dutyEndTime?: string;
+  dutySessions?: { start: string; stop: string; durationSeconds: number }[];
+  status?: 'submitted' | 'verified' | 'flagged' | 'off_duty' | 'holiday' | 'in_progress';
   notes?: string;
   createdAt?: string | Date;
 }
