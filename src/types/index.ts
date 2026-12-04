@@ -97,7 +97,8 @@ export interface DailyLog {
   workingDurationLabel?: string;
   dutyStartTime?: string;
   dutyEndTime?: string;
-  dutySessions?: { start: string; stop: string; durationSeconds: number }[];
+  dutySessions?: { start: string; stop: string; durationSeconds: number; autoStopped?: boolean }[];
+  autoStoppedAtMidnight?: boolean;
   status?: 'submitted' | 'verified' | 'flagged' | 'off_duty' | 'holiday' | 'in_progress';
   notes?: string;
   createdAt?: string | Date;

@@ -6,6 +6,7 @@ import { ObjectId } from 'mongodb'
 import { createAdminNotification } from '@/lib/notifications'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { SyncPulse } from '@/lib/sync-pulse'
+import { autoFinalizeExpiredShiftTimers } from '@/lib/shift-timer'
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,6 +18,9 @@ export async function GET(request: NextRequest) {
 
     const client = await clientPromise
     const db = client.db('smarttracker')
+
+    // Auto-close any forgotten shift at 11:59 PM IST before returning Admin logs
+    await autoFinalizeExpiredShiftTimers(db)
 
     const query: any = {}
     if (vehiclePlate && vehiclePlate !== 'all') {

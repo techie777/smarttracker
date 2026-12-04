@@ -2002,9 +2002,16 @@ function DailyLogsContent() {
                       <p className="text-xs font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5">
                         <Clock className="h-4 w-4 text-indigo-600" /> ड्यूटी वर्किंग आवर्स (Duty Hours)
                       </p>
-                      <span className="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
-                        {wDecimal} घंटे
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {(activeLog as any).autoStoppedAtMidnight && (
+                          <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                            ⏰ Auto-End 11:59 PM
+                          </span>
+                        )}
+                        <span className="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
+                          {wDecimal} घंटे
+                        </span>
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-2.5 text-center">
                       <div className="bg-white p-3 rounded-xl border border-indigo-100">

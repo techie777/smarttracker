@@ -4,8 +4,14 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { safeObjectId } from '@/lib/db-utils'
 import { createAdminNotification } from '@/lib/notifications'
-import { formatDateDDMMYYYY, formatTime12hIST, formatWorkingHours } from '@/lib/date-format'
+import { formatDateDDMMYYYY, formatTime12hIST } from '@/lib/date-format'
 import { SyncPulse } from '@/lib/sync-pulse'
+import {
+  autoFinalizeExpiredShiftTimers,
+  finalizeUserShiftTimer,
+  getISTDateString,
+  getSameDayCutoffIST
+} from '@/lib/shift-timer'
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,25 +30,30 @@ export async function POST(request: NextRequest) {
     const db = client.db('smarttracker')
     const userId = safeObjectId(session.user.id) as any
 
+    // Auto-close any prior active shift that already passed 11:59 PM IST of its date
+    await autoFinalizeExpiredShiftTimers(db, session.user.id)
+
     const user = await db.collection('users').findOne({ _id: userId })
     if (!user) {
       return NextResponse.json({ error: 'Driver account not found' }, { status: 404 })
     }
 
-    const vehicle = await db.collection('vehicles').findOne({
-      $or: [{ driverId: userId }, { driverId: session.user.id }]
-    })
-
-    const driverName = user?.profile?.name || session.user.name || session.user.username || 'Driver'
-    const vehiclePlate = (vehicle?.registrationNumber || session.user.assignedVehicleReg || 'MP09DS6685').toUpperCase().trim()
-    const vehicleModel = vehicle ? `${vehicle.make || ''} ${vehicle.model || ''}`.trim() : 'Maruti Suzuki Swift Dzire'
     const now = new Date()
-    const istTodayStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    const istTodayStr = getISTDateString(now)
     const reqDate = (typeof body?.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(body.date))
       ? body.date.slice(0, 10)
       : istTodayStr
 
     if (action === 'start') {
+      // Validation: Prevent starting a shift at/after 11:59 PM on the same day
+      const todayCutoff = getSameDayCutoffIST(istTodayStr)
+      if (now.getTime() >= todayCutoff.getTime()) {
+        return NextResponse.json(
+          { error: 'रात 11:59 PM के बाद आज की शिफ्ट शुरू नहीं की जा सकती (11:59 PM ऑटो-कटऑफ़ नियम)।' },
+          { status: 400 }
+        )
+      }
+
       const existingTimer = user.activeShiftTimer
       if (existingTimer?.isRunning && existingTimer?.startedAt) {
         return NextResponse.json({
@@ -50,6 +61,12 @@ export async function POST(request: NextRequest) {
           activeShiftTimer: existingTimer
         })
       }
+
+      const vehicle = await db.collection('vehicles').findOne({
+        $or: [{ driverId: userId }, { driverId: session.user.id }]
+      })
+      const driverName = user?.profile?.name || session.user.name || session.user.username || 'Driver'
+      const vehiclePlate = (vehicle?.registrationNumber || session.user.assignedVehicleReg || 'MP09DS6685').toUpperCase().trim()
 
       const existingLog = await db.collection('daily_logs').findOne({ vehiclePlate, date: reqDate })
       const firstStart = existingLog?.dutyStartTime || now.toISOString()
@@ -88,107 +105,32 @@ export async function POST(request: NextRequest) {
     // STOP ACTION
     const activeTimer = user.activeShiftTimer
     if (!activeTimer?.isRunning || !activeTimer?.startedAt) {
+      // Check if it was just auto-finalized by 11:59 PM validation above
+      if (activeTimer?.autoStopped && activeTimer?.date) {
+        const autoLog = await db.collection('daily_logs').findOne({
+          date: activeTimer.date,
+          $or: [{ driverId: session.user.id }, { driverId: userId }]
+        })
+        return NextResponse.json({
+          message: 'Shift automatically finalized at 11:59 PM',
+          activeShiftTimer: activeTimer,
+          dutyRecord: autoLog || null
+        })
+      }
       return NextResponse.json({ error: 'No active shift timer is currently running' }, { status: 400 })
     }
 
-    const shiftDateStr = activeTimer.date || reqDate
-    const startedMs = new Date(activeTimer.startedAt).getTime()
-    const elapsedSeconds = Math.max(1, Math.floor((now.getTime() - startedMs) / 1000))
-
-    const existingLog = await db.collection('daily_logs').findOne({ vehiclePlate, date: shiftDateStr })
-    const prevSeconds = Number(existingLog?.workingSeconds) || 0
-    const totalSeconds = prevSeconds + elapsedSeconds
-    const totalMinutes = Math.max(1, Math.round(totalSeconds / 60))
-    const totalHours = Number((totalSeconds / 3600).toFixed(2))
-    const durationLabel = formatWorkingHours(totalSeconds)
-    const dutyStartTime = existingLog?.dutyStartTime || activeTimer.firstStartTime || activeTimer.startedAt
-    const dutyEndTime = now.toISOString()
-
-    const prevSessions = Array.isArray(existingLog?.dutySessions) ? existingLog.dutySessions : []
-    const newSession = {
-      start: activeTimer.startedAt,
-      stop: dutyEndTime,
-      durationSeconds: elapsedSeconds
-    }
-    const dutySessions = [...prevSessions, newSession]
-
-    // Upsert into daily_logs preserving any earnings/expenses/km already logged
-    await db.collection('daily_logs').updateOne(
-      { vehiclePlate, date: shiftDateStr },
-      {
-        $set: {
-          driverId: session.user.id,
-          driverName,
-          vehiclePlate,
-          vehicleModel,
-          date: shiftDateStr,
-          workingSeconds: totalSeconds,
-          workingMinutes: totalMinutes,
-          workingHours: totalHours,
-          workingDurationLabel: durationLabel,
-          dutyStartTime,
-          dutyEndTime,
-          dutySessions,
-          updatedAt: now
-        },
-        $setOnInsert: {
-          startKm: 0,
-          endKm: 0,
-          totalKm: 0,
-          isOffDuty: false,
-          earnings: { rapido: 0, ola: 0, uber: 0, offline: 0, total: 0 },
-          expenses: { cng: 0, puncture: 0, maintenance: 0, toll: 0, driverPass: 0, other: 0, otherNote: '', total: 0 },
-          dailyTarget: 2000,
-          dailyRent: 465,
-          netProfit: 0,
-          netAfterRent: -465,
-          profitPerKm: 0,
-          targetAchieved: false,
-          status: 'in_progress',
-          notes: '',
-          createdAt: now
-        }
-      },
-      { upsert: true }
-    )
-
-    const stoppedTimer = {
-      isRunning: false,
-      date: shiftDateStr,
-      lastStoppedAt: dutyEndTime
-    }
-
-    await db.collection('users').updateOne(
-      { _id: userId },
-      { $set: { activeShiftTimer: stoppedTimer, updatedAt: now } }
-    )
-
-    await createAdminNotification({
-      type: 'daily_log',
-      priority: 'medium',
-      title: `⏱️ ड्यूटी पूरी (${durationLabel}): ${driverName}`,
-      message: `${driverName} (${vehiclePlate}) ने तारीख ${formatDateDDMMYYYY(shiftDateStr)} को ${formatTime12hIST(dutyStartTime)} से ${formatTime12hIST(dutyEndTime)} तक कुल ${durationLabel} (${totalHours} घंटे) काम किया।`,
-      targetId: session.user.id,
-      targetType: 'daily_log',
-      vendorName: driverName,
-      vendorRole: 'cab_vendor'
+    const finalized = await finalizeUserShiftTimer(db, user, {
+      stopAt: now,
+      autoStopped: Boolean(body?.autoCloseAtCutoff)
     })
 
-    await SyncPulse.bump()
-
     return NextResponse.json({
-      message: 'Shift duty timer stopped and working hours stamped',
-      activeShiftTimer: stoppedTimer,
-      dutyRecord: {
-        date: shiftDateStr,
-        workingSeconds: totalSeconds,
-        workingMinutes: totalMinutes,
-        workingHours: totalHours,
-        workingDurationLabel: durationLabel,
-        dutyStartTime,
-        dutyEndTime,
-        dutySessions
-      }
+      message: finalized?.dutyRecord?.autoStoppedAtMidnight
+        ? 'Shift duty auto-ended at 11:59 PM and working hours updated'
+        : 'Shift duty timer stopped and working hours stamped',
+      activeShiftTimer: finalized?.activeShiftTimer,
+      dutyRecord: finalized?.dutyRecord
     })
   } catch (error) {
     console.error('Shift timer error:', error)

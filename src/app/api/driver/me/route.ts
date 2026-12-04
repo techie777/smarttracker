@@ -3,6 +3,7 @@ import clientPromise from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { safeObjectId } from '@/lib/db-utils'
+import { autoFinalizeExpiredShiftTimers } from '@/lib/shift-timer'
 
 export async function GET() {
   try {
@@ -14,6 +15,9 @@ export async function GET() {
     const client = await clientPromise
     const db = client.db('smarttracker')
     const userId = safeObjectId(session.user.id) as any
+
+    // Auto-close any unstopped shift at 11:59 PM of its day before serving driver data
+    await autoFinalizeExpiredShiftTimers(db, session.user.id)
 
     const user = await db.collection('users').findOne({ _id: userId })
     

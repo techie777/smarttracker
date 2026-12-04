@@ -87,16 +87,21 @@ const HeroShiftTimer = memo(function HeroShiftTimer({
   todayWorkingSeconds,
   isToggling,
   onStart,
-  onStop
+  onStop,
+  onAutoStop
 }: {
   activeTimer: any
   todayWorkingSeconds: number
   isToggling: boolean
   onStart: () => void
   onStop: () => void
+  onAutoStop: (shiftDate: string) => void
 }) {
   const isRunning = Boolean(activeTimer?.isRunning && activeTimer?.startedAt)
   const [elapsedSec, setElapsedSec] = useState<number>(0)
+  const autoStopFiredForRef = useRef<string | null>(null)
+  const onAutoStopRef = useRef(onAutoStop)
+  onAutoStopRef.current = onAutoStop
 
   useEffect(() => {
     if (!isRunning || !activeTimer?.startedAt) {
@@ -104,9 +109,23 @@ const HeroShiftTimer = memo(function HeroShiftTimer({
       return
     }
     const startMs = new Date(activeTimer.startedAt).getTime()
+    const shiftDateStr = activeTimer.date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    const cutoffMs = new Date(`${shiftDateStr.slice(0, 10)}T23:59:00.000+05:30`).getTime()
+
     const compute = () => {
+      const nowMs = Date.now()
+      // Same-day 11:59 PM IST automatic shift-end validation
+      if (nowMs >= cutoffMs) {
+        if (autoStopFiredForRef.current !== activeTimer.startedAt) {
+          autoStopFiredForRef.current = activeTimer.startedAt
+          onAutoStopRef.current(shiftDateStr)
+        }
+        const cappedDelta = Math.max(1, Math.floor((cutoffMs - startMs) / 1000))
+        setElapsedSec((Number(todayWorkingSeconds) || 0) + cappedDelta)
+        return
+      }
       if (typeof document !== 'undefined' && document.hidden) return
-      const runningDelta = Math.max(0, Math.floor((Date.now() - startMs) / 1000))
+      const runningDelta = Math.max(0, Math.floor((nowMs - startMs) / 1000))
       setElapsedSec((Number(todayWorkingSeconds) || 0) + runningDelta)
     }
     compute()
@@ -116,14 +135,14 @@ const HeroShiftTimer = memo(function HeroShiftTimer({
       clearInterval(id)
       document.removeEventListener('visibilitychange', compute)
     }
-  }, [isRunning, activeTimer?.startedAt, todayWorkingSeconds])
+  }, [isRunning, activeTimer?.startedAt, activeTimer?.date, todayWorkingSeconds])
 
   if (isRunning) {
     return (
       <div className="inline-flex items-center gap-2 bg-slate-950/50 backdrop-blur-xs border border-emerald-400/50 rounded-lg px-2.5 py-1 shadow-sm">
         <span className="h-2 w-2 rounded-full bg-rose-400 animate-ping shrink-0" />
         <div className="flex flex-col leading-none">
-          <span className="text-[9px] font-bold text-emerald-300 uppercase tracking-wider">ड्यूटी चालू</span>
+          <span className="text-[9px] font-bold text-emerald-300 uppercase tracking-wider">ड्यूटी चालू (11:59 कटऑफ़)</span>
           <span
             suppressHydrationWarning
             className="font-mono tabular-nums text-xs sm:text-sm font-black text-white tracking-wider mt-0.5"
@@ -136,7 +155,7 @@ const HeroShiftTimer = memo(function HeroShiftTimer({
           disabled={isToggling}
           onClick={onStop}
           className="ml-1 h-7 px-2.5 rounded-md bg-rose-500 hover:bg-rose-600 text-white font-black text-[11px] inline-flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-60"
-          title="शिफ्ट खत्म होने पर ड्यूटी स्टॉप करें"
+          title="शिफ्ट खत्म होने पर ड्यूटी स्टॉप करें (भूलने पर 11:59 PM पर ऑटो-एंड होगी)"
         >
           <Square className="w-3 h-3 fill-current" />
           <span>{isToggling ? '...' : 'Stop'}</span>
@@ -152,7 +171,7 @@ const HeroShiftTimer = memo(function HeroShiftTimer({
         disabled={isToggling}
         onClick={onStart}
         className="h-8 px-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-black text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95 transition-all disabled:opacity-60"
-        title="काम शुरू करते ही स्टार्ट करें"
+        title="काम शुरू करते ही स्टार्ट करें (रात 11:59 PM पर ऑटो-एंड नियम लागू)"
       >
         <Play className="w-3.5 h-3.5 fill-current" />
         <span>{isToggling ? 'शुरू...' : (todayWorkingSeconds > 0 ? 'फिर शुरू करें' : 'ड्यूटी शुरू करें')}</span>
@@ -1368,14 +1387,14 @@ export default function DriverPage() {
     }
   }
 
-  const handleShiftTimerToggle = async (action: 'start' | 'stop', customDateStr?: string) => {
+  const handleShiftTimerToggle = async (action: 'start' | 'stop', customDateStr?: string, autoCloseAtCutoff: boolean = false) => {
     setIsTogglingTimer(true)
     try {
       const targetDate = customDateStr || format(currentTime, 'yyyy-MM-dd')
       const res = await fetch('/api/driver/shift-timer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, date: targetDate })
+        body: JSON.stringify({ action, date: targetDate, autoCloseAtCutoff })
       })
       if (res.ok) {
         const result = await res.json()
@@ -2092,6 +2111,7 @@ export default function DriverPage() {
                 isToggling={isTogglingTimer}
                 onStart={() => handleShiftTimerToggle('start', todayDateStr)}
                 onStop={() => handleShiftTimerToggle('stop')}
+                onAutoStop={(sDate) => handleShiftTimerToggle('stop', sDate, true)}
               />
 
               <Button
